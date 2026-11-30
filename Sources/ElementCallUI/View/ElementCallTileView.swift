@@ -210,7 +210,7 @@ struct ElementCallTileView: View, Equatable {
     private var accessibilityLabel: Text {
         // The preview, not a person's tile: our camera, and whether it is on (045 R50).
         if appearance == .lobby {
-            return Text(L10nPending.a11yLobbyCamera)
+            return Text(L10n.a11yLobbyCamera)
         }
         if tile.isLocal {
             return Text(Self.ownLabel(name: tile.displayName, hasVideo: tile.hasVideo, corner: floatingCorner))
@@ -227,7 +227,7 @@ struct ElementCallTileView: View, Equatable {
     /// On, off or not allowed (045 R50): refused is said as such, never as merely off.
     static func lobbyCameraValue(hasVideo: Bool, isRefused: Bool) -> String {
         if isRefused {
-            L10nPending.a11yCameraNotAllowed
+            L10n.a11yCameraNotAllowed
         } else {
             hasVideo ? L10n.a11yCameraOn : L10n.a11yCameraOff
         }

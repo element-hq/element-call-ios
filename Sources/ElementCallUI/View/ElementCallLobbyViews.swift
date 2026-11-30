@@ -51,10 +51,10 @@ struct ElementCallLobbyJoinButton: View {
     /// "Loading call" stands in for the label while loading: nothing is guessed (R59).
     private var title: String {
         switch lobby.joinLabel {
-        case .start: L10nPending.lobbyStart
-        case .join: L10nPending.lobbyJoin
-        case .joinAnyway: L10nPending.lobbyJoinAnyway
-        case nil: L10nPending.lobbyLoading
+        case .start: L10n.lobbyStart
+        case .join: L10n.lobbyJoin
+        case .joinAnyway: L10n.lobbyJoinAnyway
+        case nil: L10n.lobbyLoading
         }
     }
     
@@ -64,16 +64,16 @@ struct ElementCallLobbyJoinButton: View {
         if !lobby.canJoin {
             return L10n.a11yUnavailable
         }
-        return lobby.shownMemberCount.map(L10nPending.lobbyMemberCount) ?? ""
+        return lobby.shownMemberCount.map(L10n.lobbyMemberCount) ?? ""
     }
     
     /// Why a Join cannot join (R51, C26): loading, or R27's description. The button stays
     /// actionable with the microphone refused, its action being the explanation.
     private var accessibilityHint: String {
         if lobby.isLoading {
-            return L10nPending.lobbyLoading
+            return L10n.lobbyLoading
         }
-        return lobby.isMicrophoneRefused ? L10nPending.lobbyMicrophoneDescription : ""
+        return lobby.isMicrophoneRefused ? L10n.lobbyMicrophoneDescription : ""
     }
 }
 
@@ -92,12 +92,12 @@ struct ElementCallLobbySummary: View {
         Group {
             if lobby.isCallEndedNoticeShown {
                 // Said as it appears, without moving focus off what the user is on (R58).
-                Text(L10nPending.lobbyCallEnded)
+                Text(L10n.lobbyCallEnded)
                     .font(style.theme.bodyLGSemibold)
                     .foregroundStyle(style.theme.textPrimary)
                     .accessibilityIdentifier(ElementCallAccessibilityIdentifiers.lobbyCallEnded)
                     .onAppear {
-                        AccessibilityNotification.Announcement(L10nPending.lobbyCallEnded).post()
+                        AccessibilityNotification.Announcement(L10n.lobbyCallEnded).post()
                     }
             } else if let count = lobby.shownMemberCount {
                 VStack(spacing: 6) {
@@ -105,7 +105,7 @@ struct ElementCallLobbySummary: View {
                         style.icons.icon(isAudioCall ? .voiceCall : .videoCall, size: .small, relativeTo: .bodyLGSemibold)
                             .foregroundStyle(style.theme.iconSecondary)
                             .accessibilityHidden(true)
-                        Text(L10nPending.lobbyCallInProgress)
+                        Text(L10n.lobbyCallInProgress)
                             .font(style.theme.bodyLGSemibold)
                             .foregroundStyle(style.theme.textPrimary)
                     }
@@ -119,7 +119,7 @@ struct ElementCallLobbySummary: View {
                             .foregroundStyle(style.theme.textPrimary)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(L10nPending.lobbyMemberCount(count))
+                    .accessibilityLabel(L10n.lobbyMemberCount(count))
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(ElementCallAccessibilityIdentifiers.lobbySummary)

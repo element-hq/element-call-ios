@@ -541,7 +541,7 @@ public final class ElementCallScreenViewModel {
         // description under 042's title, and the app's settings, since iOS never asks again (045 R27).
         if controller.isMicrophoneRefusalNoticePending {
             context.alertInfo = ElementCallAlert(title: L10n.permissionMicrophoneTitle,
-                                                 message: L10nPending.lobbyMicrophoneDescription,
+                                                 message: L10n.lobbyMicrophoneDescription,
                                                  action: .openSettings)
             controller.isMicrophoneRefusalNoticePending = false
         }
