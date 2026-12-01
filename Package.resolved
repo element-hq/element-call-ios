@@ -1,5 +1,5 @@
 {
-  "originHash" : "1c6a0c7410be61703b605478bcab68073cdc79f6015aa52d1b6804569ae9fe0a",
+  "originHash" : "dc451e87a7645a8168060b2f7f2204a9100f2845314c016f7eafb25b778f5d82",
   "pins" : [
     {
       "identity" : "compound-design-tokens",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/element-hq/matrix-rust-rtc",
       "state" : {
-        "revision" : "bdff10ec5e235c274f571d0ddde30bf8215872ca",
-        "version" : "0.5.0-rc.11"
+        "revision" : "b14ae2b8b63a4135306838bf9c8ee7da0bd642e3",
+        "version" : "0.6.1"
       }
     },
     {

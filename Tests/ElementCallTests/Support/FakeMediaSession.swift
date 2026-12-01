@@ -30,6 +30,7 @@ final class FakeMediaSession: MediaSessionProtocol, @unchecked Sendable {
         var localMutes: [(kind: FfiStreamKind, muted: Bool)] = []
         var detailWindows: [(offset: UInt32, len: UInt32, also: [FfiTileId])] = []
         var constraints: [(stream: FfiStreamRef, constraints: FfiMediaConstraints)] = []
+        var receivesVideo = true
     }
     
     var published: [FfiPublishOptions] {
@@ -115,6 +116,14 @@ final class FakeMediaSession: MediaSessionProtocol, @unchecked Sendable {
     }
     
     func setRankingThreshold(tiles: UInt32) { }
+    
+    func setReceiveVideo(receive: Bool) {
+        state.withLock { $0.receivesVideo = receive }
+    }
+    
+    func receivesVideo() -> Bool {
+        state.withLock { $0.receivesVideo }
+    }
     
     func setDetailWindow(offset: UInt32, len: UInt32, also: [FfiTileId]) {
         state.withLock { $0.detailWindows.append((offset, len, also)) }
