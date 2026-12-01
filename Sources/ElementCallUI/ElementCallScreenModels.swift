@@ -152,6 +152,9 @@ public nonisolated struct ElementCallScreenViewState: Equatable, Sendable {
     public var videoCodec: MatrixRTCVideoCodec = .auto
     /// What Developer options offers for the codec: Auto, then what this device encodes (043 R15).
     public var videoCodecs: [MatrixRTCVideoCodec] = [.auto]
+    /// Whether the next join may take its LiveKit token from the homeserver's `get_token`, from
+    /// Developer options (spec 049).
+    public var allowsLiveKitGetToken = false
     /// How loud the call's sound effects play, 0 to 1 of the call's level (037 R22).
     public var soundEffectsVolume: Float = 0.5
     /// The sheet open over the call, if any. Closed by the screen when the call is minimised, enters
@@ -471,6 +474,7 @@ public nonisolated enum ElementCallScreenViewAction: Sendable {
     case setPlaysReactionSounds(Bool)
     case setMembershipFormat(MatrixRTCMembershipFormat)
     case setVideoCodec(MatrixRTCVideoCodec)
+    case setAllowsLiveKitGetToken(Bool)
     case setSoundEffectsVolume(Float)
     /// The slider was let go: one short sound at the volume chosen (037 R24).
     case playSoundEffectsVolumeSample

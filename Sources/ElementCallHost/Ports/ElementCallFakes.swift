@@ -208,17 +208,20 @@ public final class ElementCallFakePreferencesStore: ElementCallPreferencesStoreP
     public var soundEffectsVolume: Float
     public var membershipFormat: MatrixRTCMembershipFormat
     public var videoCodec: MatrixRTCVideoCodec
+    public var allowsLiveKitGetToken: Bool
     
     public init(showsReactions: Bool = true,
                 playsReactionSounds: Bool = true,
                 soundEffectsVolume: Float = 0.5,
                 membershipFormat: MatrixRTCMembershipFormat = .roomState,
-                videoCodec: MatrixRTCVideoCodec = .auto) {
+                videoCodec: MatrixRTCVideoCodec = .auto,
+                allowsLiveKitGetToken: Bool = false) {
         self.showsReactions = showsReactions
         self.playsReactionSounds = playsReactionSounds
         self.soundEffectsVolume = soundEffectsVolume
         self.membershipFormat = membershipFormat
         self.videoCodec = videoCodec
+        self.allowsLiveKitGetToken = allowsLiveKitGetToken
     }
 }
 

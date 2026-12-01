@@ -158,6 +158,8 @@ public final class ElementCallScreenContext {
                 context.viewState.membershipFormat = format
             case let .setVideoCodec(codec):
                 context.viewState.videoCodec = codec
+            case let .setAllowsLiveKitGetToken(allows):
+                context.viewState.allowsLiveKitGetToken = allows
             case let .setSoundEffectsVolume(volume):
                 context.viewState.soundEffectsVolume = volume
             case .playSoundEffectsVolumeSample, .openSettings, .join:
@@ -334,6 +336,8 @@ public final class ElementCallScreenViewModel {
             controller.setMembershipFormat(format)
         case let .setVideoCodec(codec):
             controller.setVideoCodec(codec)
+        case let .setAllowsLiveKitGetToken(allows):
+            controller.setAllowsLiveKitGetToken(allows)
         case let .setSoundEffectsVolume(volume):
             controller.setSoundEffectsVolume(volume)
         case .playSoundEffectsVolumeSample:
@@ -422,6 +426,7 @@ public final class ElementCallScreenViewModel {
         state.playsReactionSounds = controller.playsReactionSounds
         state.membershipFormat = controller.membershipFormat
         state.videoCodec = controller.videoCodec
+        state.allowsLiveKitGetToken = controller.allowsLiveKitGetToken
         state.soundEffectsVolume = controller.soundEffectsVolume
         // Nowhere to draw it once the call is out of the way, and nothing to come back to after the
         // call (037 R12a).

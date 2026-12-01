@@ -101,11 +101,15 @@ public final class MatrixRTCCall {
     /// Attaches media. The core takes the transport from the join and the account from the backend.
     /// Returns once the engine is up, without waiting for our own media server, which the core
     /// connects as it would reconnect a lost one (034 C10). `isSFUFallbackEnabled`: see
-    /// `ElementCallOptions.isSFUFallbackEnabled`.
+    /// `ElementCallOptions.isSFUFallbackEnabled`. `allowsLiveKitGetToken` takes the LiveKit token
+    /// from our homeserver's `get_token` when our transport offers it, and from `/sfu/get` otherwise
+    /// (spec 049, temporary in the core).
     ///
     /// `camera` is the attempt's: a lobby's preview, running already, carries on into the call
     /// rather than being restarted (045 R49). Without one the session makes its own, stopped.
-    public func connectMedia(isSFUFallbackEnabled: Bool = false, camera: MatrixRTCLocalCamera? = nil) async throws -> MatrixRTCMediaSession {
+    public func connectMedia(isSFUFallbackEnabled: Bool = false,
+                             allowsLiveKitGetToken: Bool = false,
+                             camera: MatrixRTCLocalCamera? = nil) async throws -> MatrixRTCMediaSession {
         if let mediaSession {
             return mediaSession
         }
@@ -114,7 +118,8 @@ public final class MatrixRTCCall {
         }
         let ffiSession: MediaSession
         do {
-            ffiSession = try await connectMediaSession(call: rtcCall, config: MediaSessionConfig(sfuFallback: isSFUFallbackEnabled))
+            ffiSession = try await connectMediaSession(call: rtcCall, config: MediaSessionConfig(sfuFallback: isSFUFallbackEnabled,
+                                                                                                 allowLivekitGetToken: allowsLiveKitGetToken))
         } catch {
             MatrixRTCLog.warning("Failed to connect media for \(roomID)/\(slotID): \(error)")
             throw MatrixRTCError.media("\(error)")
