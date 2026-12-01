@@ -130,6 +130,9 @@ public final class ElementCallController {
     /// The codec the next join publishes video with, from ``preferences``; set with
     /// ``setVideoCodec(_:)`` (043 R16a).
     public private(set) var videoCodec: MatrixRTCVideoCodec
+    /// Whether the next join may take its LiveKit token from the homeserver's `get_token`, from
+    /// ``preferences``; set with ``setAllowsLiveKitGetToken(_:)`` (spec 049).
+    public private(set) var allowsLiveKitGetToken: Bool
     /// How loud the call's sound effects play, from ``preferences``; set with
     /// ``setSoundEffectsVolume(_:)``.
     public private(set) var soundEffectsVolume: Float
@@ -383,6 +386,7 @@ public final class ElementCallController {
         playsReactionSounds = preferences.playsReactionSounds
         membershipFormat = preferences.membershipFormat
         videoCodec = preferences.videoCodec
+        allowsLiveKitGetToken = preferences.allowsLiveKitGetToken
         soundEffectsVolume = preferences.soundEffectsVolume
         self.style = style
         self.logger = logger
@@ -443,6 +447,7 @@ public final class ElementCallController {
         playsReactionSounds = preferences.playsReactionSounds
         membershipFormat = preferences.membershipFormat
         videoCodec = preferences.videoCodec
+        allowsLiveKitGetToken = preferences.allowsLiveKitGetToken
         soundEffectsVolume = preferences.soundEffectsVolume
     }
     
@@ -626,25 +631,6 @@ public final class ElementCallController {
         preferences.playsReactionSounds = isOn
         call?.reactionsMode = reactionsMode
         log(.info, "reaction sounds \(isOn ? "on" : "off")")
-    }
-    
-    /// Kept for the next join, and nothing else: a call in progress keeps its format (043 R14).
-    /// Either format can be chosen; one the homeserver cannot carry fails that join (R18). A lobby
-    /// reads the call in it again, since that is the call it will join (045 R52, C23).
-    public func setMembershipFormat(_ format: MatrixRTCMembershipFormat) {
-        guard format != membershipFormat else { return }
-        membershipFormat = format
-        preferences.membershipFormat = format
-        log(.info, "membership format \(format.rawValue) from the next join")
-        lobby?.reload(format: format)
-    }
-    
-    /// Kept for the next join; the call in progress keeps the codec it joined with (043 R16a).
-    public func setVideoCodec(_ codec: MatrixRTCVideoCodec) {
-        guard codec != videoCodec else { return }
-        videoCodec = codec
-        preferences.videoCodec = codec
-        log(.info, "video codec \(codec.rawValue) from the next join")
     }
     
     /// Kept for the next call too, and applied at once, to effects already playing as well (037 R22).
@@ -985,7 +971,9 @@ public final class ElementCallController {
             if let scriptedMedia {
                 call = scriptedMedia
             } else {
-                call = try await rtcCall.connectMedia(isSFUFallbackEnabled: options.isSFUFallbackEnabled, camera: localCamera)
+                call = try await rtcCall.connectMedia(isSFUFallbackEnabled: options.isSFUFallbackEnabled,
+                                                      allowsLiveKitGetToken: allowsLiveKitGetToken,
+                                                      camera: localCamera)
             }
         } catch {
             guard !Task.isCancelled else {
@@ -1607,5 +1595,38 @@ extension Clock where Duration == Swift.Duration {
             guard !Task.isCancelled else { return }
             body()
         }
+    }
+}
+
+// MARK: - The next join's preferences
+
+/// Out of the class body only to keep it under SwiftLint's length limit: in this file, so they still
+/// write the properties whose setters are private.
+public extension ElementCallController {
+    /// Kept for the next join, and nothing else: a call in progress keeps its format (043 R14).
+    /// Either format can be chosen; one the homeserver cannot carry fails that join (R18). A lobby
+    /// reads the call in it again, since that is the call it will join (045 R52, C23).
+    func setMembershipFormat(_ format: MatrixRTCMembershipFormat) {
+        guard format != membershipFormat else { return }
+        membershipFormat = format
+        preferences.membershipFormat = format
+        log(.info, "membership format \(format.rawValue) from the next join")
+        lobby?.reload(format: format)
+    }
+    
+    /// Kept for the next join; the call in progress keeps the codec it joined with (043 R16a).
+    func setVideoCodec(_ codec: MatrixRTCVideoCodec) {
+        guard codec != videoCodec else { return }
+        videoCodec = codec
+        preferences.videoCodec = codec
+        log(.info, "video codec \(codec.rawValue) from the next join")
+    }
+    
+    /// Kept for the next join; the call in progress keeps the token flow it joined with (spec 049).
+    func setAllowsLiveKitGetToken(_ allows: Bool) {
+        guard allows != allowsLiveKitGetToken else { return }
+        allowsLiveKitGetToken = allows
+        preferences.allowsLiveKitGetToken = allows
+        log(.info, "LiveKit get_token \(allows ? "allowed" : "not allowed") from the next join")
     }
 }

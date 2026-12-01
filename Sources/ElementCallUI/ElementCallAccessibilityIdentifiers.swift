@@ -63,6 +63,7 @@ public nonisolated enum ElementCallAccessibilityIdentifiers {
     public static let developerOptionsSheet = "\(prefix).developerOptionsSheet"
     public static let developerOptionsClose = "\(prefix).developerOptions.close"
     public static let developerOptionsTileStats = "\(prefix).developerOptions.tileStats"
+    public static let developerOptionsLiveKitGetToken = "\(prefix).developerOptions.liveKitGetToken"
     /// One row per choice, by its stored name, so a test or rig picks a format or a codec by name.
     public static func developerOptionsMembershipFormat(_ format: MatrixRTCMembershipFormat) -> String {
         "\(prefix).developerOptions.membershipFormat.\(format.rawValue)"
