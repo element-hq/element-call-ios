@@ -63,7 +63,7 @@ public final class MatrixRTCLocalCamera {
     public func start() throws {
         guard !isCapturing else { return }
         if capturesCamera {
-            capturer.setInterfaceOrientation(orientation)
+            capturer.setOrientation(interface: orientation, device: UIDevice.current.orientation)
             try capturer.startCapture()
             isFrontFacing = capturer.isFrontFacing
         }
@@ -97,7 +97,7 @@ public final class MatrixRTCLocalCamera {
     public func setInterfaceOrientation(_ orientation: UIInterfaceOrientation) {
         self.orientation = orientation
         guard capturesCamera else { return }
-        capturer.setInterfaceOrientation(orientation)
+        capturer.setOrientation(interface: orientation, device: UIDevice.current.orientation)
     }
     
     // MARK: - The media session's side
