@@ -162,6 +162,12 @@ public final class MatrixRTCMediaSession {
     /// Streams the stage has composed but is not showing: within a scroll of the screen, so kept
     /// subscribed but not sent, and never released by the linger (003 R56, R58).
     private var pausedVideoStreams = Set<MatrixRTCTileID>()
+    /// What the stage last declared, kept apart from the two sets above, which are what is applied.
+    private var stageVisibility: (paused: Set<MatrixRTCTileID>, released: Set<MatrixRTCTileID>) = ([], [])
+    /// Streams drawn by a surface the stage knows nothing of: Picture in Picture. The stage's sets
+    /// stop being updated once it is taken off screen, so a speaker who was a scroll away at that
+    /// moment stays paused in them, and the window shows black when the spotlight moves to them.
+    private var outsideStageVideoStreams = Set<MatrixRTCTileID>()
     private var tasks = [Task<Void, Never>]()
     
     /// Spec 024's default: no join or leave sound once more than this many are in the call.
@@ -583,8 +589,14 @@ public final class MatrixRTCMediaSession {
     // MARK: - Remote video
     
     /// Attaches a tile's slot to the member's stream, opening the decoder on first attach.
-    public func attachVideo(_ slot: VideoFrameSlot, memberID: String, kind: MatrixRTCStreamKind = .camera) {
+    ///
+    /// A surface outside the stage passes `isOutsideStage`, and its stream is then exempt from
+    /// whatever the stage says about pausing or releasing it until that surface detaches.
+    public func attachVideo(_ slot: VideoFrameSlot, memberID: String, kind: MatrixRTCStreamKind = .camera, isOutsideStage: Bool = false) {
         let key = MatrixRTCStreamRef(memberID: memberID, kind: kind)
+        if isOutsideStage, let tile = key.tileID, outsideStageVideoStreams.insert(tile).inserted {
+            applyVideoVisibility()
+        }
         let source = videoSources[key] ?? {
             let mediaSession = mediaSession
             let source = RemoteVideoSource(label: "\(memberID)/\(kind)", open: {
@@ -605,6 +617,7 @@ public final class MatrixRTCMediaSession {
         // the diff below would immediately take it away again.
         if let tile = key.tileID {
             releasedVideoStreams.remove(tile)
+            stageVisibility.released.remove(tile)
         }
         // A tile that comes back after the stream went idle (or was released) needs the SFU sending
         // again; the tile's own size report refines this shortly after. A tile mounting into the
@@ -616,9 +629,14 @@ public final class MatrixRTCMediaSession {
         }
     }
     
-    public func detachVideo(_ slot: VideoFrameSlot, memberID: String, kind: MatrixRTCStreamKind = .camera) {
-        videoSources[MatrixRTCStreamRef(memberID: memberID, kind: kind)]?.detach(slot)
+    public func detachVideo(_ slot: VideoFrameSlot, memberID: String, kind: MatrixRTCStreamKind = .camera, isOutsideStage: Bool = false) {
+        let key = MatrixRTCStreamRef(memberID: memberID, kind: kind)
+        videoSources[key]?.detach(slot)
         reportDrawnSize(nil, slot: slot, memberID: memberID, kind: kind)
+        // Back under the stage's say: paused or released again if that is what it last declared.
+        if isOutsideStage, let tile = key.tileID, outsideStageVideoStreams.remove(tile) != nil {
+            applyVideoVisibility()
+        }
     }
     
     /// Drawn sizes per surface, so the SFU is asked for the largest of everything currently showing
@@ -733,8 +751,14 @@ public final class MatrixRTCMediaSession {
     /// earlier shape had each tile release itself on the way out, and members who left while off
     /// screen were never restored, because the tile that owed them the call had gone.
     public func setVideoVisibility(paused pausedIDs: Set<MatrixRTCTileID>, released releasedIDs: Set<MatrixRTCTileID>) {
-        let released = releasedIDs.filter { $0.memberID != localMemberID }
-        let paused = pausedIDs.filter { $0.memberID != localMemberID }.subtracting(released)
+        stageVisibility = (pausedIDs, releasedIDs)
+        applyVideoVisibility()
+    }
+    
+    private func applyVideoVisibility() {
+        let exempt = outsideStageVideoStreams
+        let released = stageVisibility.released.filter { $0.memberID != localMemberID }.subtracting(exempt)
+        let paused = stageVisibility.paused.filter { $0.memberID != localMemberID }.subtracting(released).subtracting(exempt)
         guard released != releasedVideoStreams || paused != pausedVideoStreams else { return }
         // Only the streams that changed side need a round trip; setVideoConstraints de-duplicates
         // the rest anyway, but a big call would otherwise walk every stream on every scroll.
@@ -847,6 +871,8 @@ public final class MatrixRTCMediaSession {
         videoSources.values.forEach { $0.close() }
         videoSources.removeAll()
         releasedVideoStreams.removeAll()
+        stageVisibility = ([], [])
+        outsideStageVideoStreams.removeAll()
         // Detaches every node media added in one hop. Each `stop()` above only flips a flag and
         // enqueues its detach, so the whole audio teardown costs this actor microseconds rather
         // than blocking it on graph reconfiguration — which is what the render thread used to
