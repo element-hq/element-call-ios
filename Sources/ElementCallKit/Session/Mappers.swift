@@ -326,7 +326,8 @@ nonisolated extension MatrixRTCReceiveStats {
                   framesDecoded: stats.framesDecoded,
                   framesDropped: stats.framesDropped,
                   totalSamplesReceived: stats.totalSamplesReceived,
-                  concealedSamples: stats.concealedSamples)
+                  concealedSamples: stats.concealedSamples,
+                  codec: stats.codec)
     }
 }
 
