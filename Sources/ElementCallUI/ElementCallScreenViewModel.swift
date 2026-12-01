@@ -711,7 +711,8 @@ public final class ElementCallScreenViewModel {
                                  requested: MatrixRTCVideoConstraints?) -> String {
         var lines = [String]()
         if let video {
-            lines.append("\(video.width)x\(video.height) @ \(video.framesPerSecond) fps")
+            lines.append(["\(video.width)x\(video.height) @ \(video.framesPerSecond) fps", codecName(stats?.codec)]
+                .compactMap(\.self).joined(separator: " "))
         } else {
             lines.append("no video")
         }
@@ -733,12 +734,18 @@ public final class ElementCallScreenViewModel {
         // The member's microphone, on their camera tile only: "concealed" is the one number that tells
         // audio that is silent from audio that is fabricated.
         if let audio {
-            var line = "mic pkts \(audio.packetsReceived) lost \(audio.packetsLost)"
+            var line = ["mic", codecName(audio.codec)].compactMap(\.self).joined(separator: " ")
+            line += " pkts \(audio.packetsReceived) lost \(audio.packetsLost)"
             if let concealed = audio.concealedFraction {
                 line += String(format: " concealed %.0f%%", concealed * 100)
             }
             lines.append(line)
         }
         return lines.joined(separator: "\n")
+    }
+    
+    /// `video/VP9` → `VP9`: the overlay's lines are short, and the stream's kind is already on the tile.
+    private static func codecName(_ mimeType: String?) -> String? {
+        mimeType.map { $0.split(separator: "/").last.map(String.init) ?? $0 }
     }
 }
