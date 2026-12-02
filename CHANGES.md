@@ -11,12 +11,37 @@ version will actually read it.
 
 ## Unreleased
 
+_Nothing yet._
+
+## 0.3.0 - 2026-12-02
+
 - **Call lobby (045).** A call in a room that is not a direct chat opens on a lobby before joining.
   - `ElementCallData(isAudioCall:isStartingCall:)` is removed. Use `ElementCallData(intent:isStartingCall:skipsLobby:)`: pass `.audio` or `.video` only when the user chose, and `nil` when they join a call in progress without choosing.
   - Pass `skipsLobby: true` when your own pre-call screen already ran, as when answering from CallKit.
   - `ElementCallConnection` gains `.lobby`, which `isInCall` counts. An exhaustive `switch` needs the case.
   - `isDirect` on your room context must be settled when you call `startCall`: it decides whether the lobby shows.
   - If you let the call screen be dismissed interactively, call `hangUp()` on dismissal.
+
+
+
+### What's Changed
+
+✨ Features
+* Add a call lobby (for groups): preview the camera and see who's in the call before joining by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/113
+* Add Use CS-API get_token auth to Developer options by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/116
+
+🐛 Bugfixes
+* Fix avatar vertical alignement, and fix avatar flicker glitch when video is turn on by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/110
+* Fix a black Picture in Picture window when the speaker changes. by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/115
+
+⚠️ API Changes
+* The analytics port is main-actor isolated, so a host's receiver no longer needs to be thread-safe by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/112
+
+🧱 Build
+* chore: bump core 0.6.1 by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/114
+
+
+**Full Changelog**: https://github.com/element-hq/element-call-ios/compare/0.2.0...0.3.0
 
 ## 0.2.0 - 2026-11-18
 
