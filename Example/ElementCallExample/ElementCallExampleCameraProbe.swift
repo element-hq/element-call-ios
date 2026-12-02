@@ -128,18 +128,48 @@ private final class CameraProbe {
             lastTag = frame.rotation
             frameSize = "\(frame.width)x\(frame.height)"
         }
-        let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen
-        let lines = [
+        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+        let state = [
             problem,
             "Model \(Self.modelIdentifier), iOS \(UIDevice.current.systemVersion)",
-            "Screen \(screen.map { "\(Int($0.bounds.width))x\(Int($0.bounds.height)) pt" } ?? "?")",
+            "Screen \(scene.map { Self.describe($0.screen) } ?? "?")",
+            "Screen fixed origin \(scene.map { Self.fixedOrigin(of: $0.screen) } ?? "?")",
+            "Screens \(UIScreen.screens.count), scene on main \(scene.map { $0.screen === UIScreen.main } ?? false)",
             "Camera \(camera.isCapturing ? (camera.isFrontFacing ? "front" : "back") : "off")",
-            "Interface \(Self.name(of: Self.interfaceOrientation))",
-            "Device \(Self.name(of: UIDevice.current.orientation))",
-            "Coordinator \(coordinator.map { "\(Int($0.videoRotationAngleForHorizonLevelCapture))°" } ?? "none")",
-            "Frame \(frameSize ?? "none"), tagged \(lastTag.map { "\($0.rawValue)°" } ?? "none")"
+            "Interface \(Self.name(of: Self.interfaceOrientation)) (\(Self.interfaceOrientation.rawValue)), "
+                + "effective \(scene.map { "\($0.effectiveGeometry.interfaceOrientation.rawValue)" } ?? "?")",
+            "Device \(Self.name(of: UIDevice.current.orientation)) (\(UIDevice.current.orientation.rawValue))",
+            "Coordinator \(coordinator.map { "\(Int($0.videoRotationAngleForHorizonLevelCapture))°" } ?? "none")"
         ]
-        readout = lines.compactMap(\.self).joined(separator: "\n")
+        let frame = "Frame \(frameSize ?? "none"), tagged \(lastTag.map { "\($0.rawValue)°" } ?? "none")"
+        readout = (state.compactMap(\.self) + [frame]).joined(separator: "\n")
+        logIfChanged(state.compactMap(\.self) + ["Tag \(lastTag.map { "\($0.rawValue)°" } ?? "none")"])
+    }
+    
+    /// One line in the console each time anything but the frame size changes, so a log read after
+    /// the run shows every state the probe went through, not only the one on screen at the end.
+    @ObservationIgnored private var lastLogged: [String] = []
+    
+    private func logIfChanged(_ state: [String]) {
+        guard state != lastLogged else { return }
+        lastLogged = state
+        // Standard error is unbuffered, so the line reaches `devicectl --console` straight away.
+        FileHandle.standardError.write(Data("[camera_probe] \(state.joined(separator: " | "))\n".utf8))
+    }
+    
+    /// Points, then the panel's own pixels, which are in its native orientation whatever the
+    /// interface does: a panel wider than tall natively is mounted a quarter turn from an iPhone's.
+    private static func describe(_ screen: UIScreen) -> String {
+        "\(Int(screen.bounds.width))x\(Int(screen.bounds.height)) pt, "
+            + "native \(Int(screen.nativeBounds.width))x\(Int(screen.nativeBounds.height)) px @\(screen.nativeScale)x, "
+            + "\(screen.maximumFramesPerSecond) Hz"
+    }
+    
+    /// Where the panel's native top left corner is in the interface's coordinates: (0, 0) when the
+    /// interface stands the way the panel does, another corner when the interface is turned from it.
+    private static func fixedOrigin(of screen: UIScreen) -> String {
+        let origin = screen.coordinateSpace.convert(CGPoint.zero, from: screen.fixedCoordinateSpace)
+        return "(\(Int(origin.x)), \(Int(origin.y)))"
     }
     
     private static var interfaceOrientation: UIInterfaceOrientation {
