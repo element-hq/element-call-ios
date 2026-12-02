@@ -85,30 +85,16 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
         var track: FfiLocalTrack?
         var isFrontFacing = true
         var rotation: FfiVideoRotation = .deg0
+        /// Only for the moment before the coordinator has an angle.
         var interfaceOrientation: UIInterfaceOrientation = .portrait
-        var deviceOrientation: UIDeviceOrientation = .unknown
-        /// The open camera's, replaced with the camera.
+        /// The open camera's, replaced with the camera: it is what the frames are tagged from.
         var coordinator: AVCaptureDevice.RotationCoordinator?
         var coordinatorObservation: NSKeyValueObservation?
-        var mountingOffset = 0
-        /// Whether the offset is still to be learned from the camera opened last.
-        ///
-        /// Once per camera rather than at every turn, because the coordinator's angle and the
-        /// device's orientation reach us separately: mid-turn one is already new and the other not,
-        /// and an offset learned from that pair would turn every frame after it. The mounting does
-        /// not change while the camera is open, so one reading taken while the phone is still is
-        /// all there is to learn.
-        var isLearningMountingOffset = false
         
-        /// Learns the offset if it is still to be learned and can be, then tags from the result.
         mutating func updateRotation() {
-            if isLearningMountingOffset,
-               let offset = CameraRotation.mountingOffset(coordinatorAngle: coordinator?.videoRotationAngleForHorizonLevelCapture,
-                                                          deviceOrientation: deviceOrientation) {
-                mountingOffset = offset
-                isLearningMountingOffset = false
-            }
-            let degrees = CameraRotation.degrees(for: interfaceOrientation, isFrontFacing: isFrontFacing, mountingOffset: mountingOffset)
+            let degrees = CameraRotation.degrees(coordinatorAngle: coordinator?.videoRotationAngleForHorizonLevelCapture,
+                                                 interfaceOrientation: interfaceOrientation,
+                                                 isFrontFacing: isFrontFacing)
             rotation = switch degrees {
             case 90: .deg90
             case 180: .deg180
@@ -206,29 +192,23 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
         return isFrontFacing
     }
     
-    /// Called by the owner when the interface or the device turns; frames carry the result, pixels
-    /// are not rotated. The device's orientation is what the coordinator's angle is relative to,
-    /// and is passed in because only the main actor may read it.
-    func setOrientation(interface: UIInterfaceOrientation, device: UIDeviceOrientation) {
-        updateRotation {
-            $0.interfaceOrientation = interface
-            $0.deviceOrientation = device
-        }
+    /// The fallback for the moment before the camera's coordinator has an angle; frames carry the
+    /// result, pixels are not rotated.
+    func setInterfaceOrientation(_ orientation: UIInterfaceOrientation) {
+        updateRotation { $0.interfaceOrientation = orientation }
     }
     
-    /// Applies `change` and retags, logging when the tag or what it was worked out from moved: one
-    /// line per turn of the phone rather than per frame, and the one a bug report about a sideways
-    /// picture needs.
+    /// Applies `change` and retags, logging when the tag moved: one line per turn of the phone
+    /// rather than per frame, and the one a bug report about a sideways picture needs.
     private func updateRotation(_ change: (inout State) -> Void) {
         let line = state.withLock { state -> String? in
-            let before = (state.rotation, state.mountingOffset, state.coordinator?.videoRotationAngleForHorizonLevelCapture)
+            let before = state.rotation
             change(&state)
             state.updateRotation()
+            guard before != state.rotation else { return nil }
             let angle = state.coordinator?.videoRotationAngleForHorizonLevelCapture
-            guard before.0 != state.rotation || before.1 != state.mountingOffset || before.2 != angle else { return nil }
-            return "Camera rotation \(state.rotation), mounting offset \(state.mountingOffset)° "
-                + "(interface \(state.interfaceOrientation.rawValue), device \(state.deviceOrientation.rawValue), "
-                + "\(state.isFrontFacing ? "front" : "back"), coordinator \(angle.map { "\(Int($0))°" } ?? "none"))"
+            return "Camera rotation \(state.rotation) (\(state.isFrontFacing ? "front" : "back"), "
+                + "coordinator \(angle.map { "\(Int($0))°" } ?? "none"), interface \(state.interfaceOrientation.rawValue))"
         }
         if let line {
             MatrixRTCLog.info(line)
@@ -315,11 +295,8 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
             defer { state.session = session }
             return state.session
         }
-        // The facing changes the landscape tags, so it is retagged with the camera rather than at the
-        // next turn of the phone. The offset learned so far is kept until this camera's coordinator
-        // can teach its own: flipping in landscape, where nothing is learned, should not lose it.
-        // The observation only finishes a learning the opening could not, the coordinator's first
-        // angle arriving after it.
+        // Each camera is mounted its own way, so it is retagged from its own coordinator at once rather
+        // than at the next turn of the phone. The observation retags on every turn after that.
         let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         let observation = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, _ in
             self?.updateRotation { _ in }
@@ -328,7 +305,6 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
             $0.isFrontFacing = device.position == .front
             $0.coordinator = coordinator
             $0.coordinatorObservation = observation
-            $0.isLearningMountingOffset = true
         }
         // startRunning blocks; never on the main thread.
         queue.async {

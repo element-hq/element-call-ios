@@ -63,7 +63,7 @@ public final class MatrixRTCLocalCamera {
     public func start() throws {
         guard !isCapturing else { return }
         if capturesCamera {
-            capturer.setOrientation(interface: orientation, device: UIDevice.current.orientation)
+            capturer.setInterfaceOrientation(orientation)
             try capturer.startCapture()
             isFrontFacing = capturer.isFrontFacing
         }
@@ -92,12 +92,12 @@ public final class MatrixRTCLocalCamera {
         isFrontFacing = try capturer.switchCamera()
     }
     
-    /// Frames carry the orientation as metadata; pixels are not rotated. Kept while stopped, so a
-    /// start tags its first frame correctly.
+    /// Frames are tagged from the camera's own rotation coordinator, which follows gravity; this is
+    /// only what they are tagged from before it has an angle. Kept while stopped for that reason.
     public func setInterfaceOrientation(_ orientation: UIInterfaceOrientation) {
         self.orientation = orientation
         guard capturesCamera else { return }
-        capturer.setOrientation(interface: orientation, device: UIDevice.current.orientation)
+        capturer.setInterfaceOrientation(orientation)
     }
     
     // MARK: - The media session's side

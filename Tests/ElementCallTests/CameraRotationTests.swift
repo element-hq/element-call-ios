@@ -9,49 +9,47 @@
 import Testing
 import UIKit
 
-/// The tag a camera frame carries: the usual table, turned by however far this phone's camera sits
-/// from the usual mounting.
+/// The tag a camera frame carries: the rotation coordinator's angle, and libwebrtc's table only
+/// while there is none.
 nonisolated struct CameraRotationTests {
+    /// Readings from an iPhone Duo (element-call-ios#93), where the table is wrong: the outer front
+    /// camera is mounted upside down, and the inner panel a quarter turn from the body. In each the
+    /// coordinator's angle was the upright tag.
+    @Test(arguments: [
+        // Folded, upright, front: the table says 90°.
+        (270.0, UIInterfaceOrientation.portrait, true, 270),
+        // Folded, landscape, front: the table says 180°.
+        (0.0, .landscapeRight, true, 0),
+        // Unfolded, inner panel upright, back: the table says 90°.
+        (0.0, .portrait, false, 0),
+        // Unfolded, inner panel landscape, front: the table says 180°.
+        (270.0, .landscapeLeft, true, 270)
+    ])
+    func theCoordinatorsAngleIsTheTag(angle: Double, interface: UIInterfaceOrientation, isFrontFacing: Bool, expected: Int) {
+        #expect(CameraRotation.degrees(coordinatorAngle: angle, interfaceOrientation: interface, isFrontFacing: isFrontFacing) == expected)
+    }
+    
     @Test
-    func aUsualPhoneTagsAsLibWebRTCDoes() {
-        // The coordinator answers 90° for any camera held upright when the mounting is the usual one.
-        let offset = CameraRotation.mountingOffset(coordinatorAngle: 90, deviceOrientation: .portrait)
-        #expect(offset == 0)
-        
-        for isFrontFacing in [true, false] {
-            for orientation: UIInterfaceOrientation in [.portrait, .portraitUpsideDown, .landscapeLeft, .landscapeRight] {
-                #expect(CameraRotation.degrees(for: orientation, isFrontFacing: isFrontFacing, mountingOffset: 0)
-                    == CameraRotation.degrees(for: orientation, isFrontFacing: isFrontFacing))
-            }
-        }
+    func anAngleIsNormalisedToAQuarterTurn() {
+        #expect(CameraRotation.degrees(coordinatorAngle: 360, interfaceOrientation: .portrait, isFrontFacing: true) == 0)
+        #expect(CameraRotation.degrees(coordinatorAngle: -90, interfaceOrientation: .portrait, isFrontFacing: true) == 270)
+        #expect(CameraRotation.degrees(coordinatorAngle: 89.9999, interfaceOrientation: .portrait, isFrontFacing: true) == 90)
+    }
+    
+    /// Before the camera's first reading, and for an angle no frame can carry, the interface decides.
+    @Test
+    func withoutAnAngleTheTableDecides() {
+        #expect(CameraRotation.degrees(coordinatorAngle: nil, interfaceOrientation: .landscapeLeft, isFrontFacing: false) == 180)
+        #expect(CameraRotation.degrees(coordinatorAngle: 45, interfaceOrientation: .landscapeLeft, isFrontFacing: true) == 0)
+    }
+    
+    @Test
+    func theTableIsLibWebRTCs() {
         #expect(CameraRotation.degrees(for: .portrait, isFrontFacing: true) == 90)
+        #expect(CameraRotation.degrees(for: .portraitUpsideDown, isFrontFacing: false) == 270)
         #expect(CameraRotation.degrees(for: .landscapeLeft, isFrontFacing: true) == 0)
         #expect(CameraRotation.degrees(for: .landscapeLeft, isFrontFacing: false) == 180)
-    }
-    
-    @Test
-    func aCameraMountedAQuarterTurnOffTurnsEveryTagWithIt() throws {
-        let offset = try #require(CameraRotation.mountingOffset(coordinatorAngle: 0, deviceOrientation: .portrait))
-        #expect(offset == 270)
-        #expect(CameraRotation.degrees(for: .portrait, isFrontFacing: true, mountingOffset: offset) == 0)
-        #expect(CameraRotation.degrees(for: .landscapeLeft, isFrontFacing: true, mountingOffset: offset) == 270)
-        #expect(CameraRotation.degrees(for: .landscapeRight, isFrontFacing: false, mountingOffset: offset) == 270)
-    }
-    
-    @Test
-    func upsideDownTeachesTheSameOffset() {
-        #expect(CameraRotation.mountingOffset(coordinatorAngle: 270, deviceOrientation: .portraitUpsideDown) == 0)
-        #expect(CameraRotation.mountingOffset(coordinatorAngle: 180, deviceOrientation: .portraitUpsideDown) == 270)
-    }
-    
-    /// In landscape the usual answer depends on the facing, and flat there is no answer at all, so
-    /// nothing is learned there; a wrong offset would turn every frame after it.
-    @Test
-    func nothingIsLearnedWhereTheTableIsAmbiguous() {
-        for orientation: UIDeviceOrientation in [.landscapeLeft, .landscapeRight, .faceUp, .faceDown, .unknown] {
-            #expect(CameraRotation.mountingOffset(coordinatorAngle: 0, deviceOrientation: orientation) == nil)
-        }
-        #expect(CameraRotation.mountingOffset(coordinatorAngle: nil, deviceOrientation: .portrait) == nil)
-        #expect(CameraRotation.mountingOffset(coordinatorAngle: 45, deviceOrientation: .portrait) == nil)
+        #expect(CameraRotation.degrees(for: .landscapeRight, isFrontFacing: true) == 180)
+        #expect(CameraRotation.degrees(for: .landscapeRight, isFrontFacing: false) == 0)
     }
 }
