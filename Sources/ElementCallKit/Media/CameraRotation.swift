@@ -16,6 +16,8 @@ import UIKit
 /// way, and the iPhone Duo mounts its outer front camera upside down and its inner panel a quarter
 /// turn from the body.
 ///
+/// On a Mac there is no coordinator, and the table decides: see `CameraCapturer`.
+///
 /// The coordinator follows gravity, not the interface: with rotation lock on and the phone turned,
 /// the other end still sees the room level, while the self view, drawn in the locked interface,
 /// shows it turned.

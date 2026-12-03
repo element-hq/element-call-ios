@@ -297,8 +297,12 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
         }
         // Each camera is mounted its own way, so it is retagged from its own coordinator at once rather
         // than at the next turn of the phone. The observation retags on every turn after that.
-        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-        let observation = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, _ in
+        //
+        // Not on a Mac, where an iPad app's camera arrives already cropped to the window's interface
+        // orientation and the coordinator answers 0° for every window shape: the table, from that
+        // same interface orientation, is the right answer there (#51).
+        let coordinator = ProcessInfo.processInfo.isiOSAppOnMac ? nil : AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        let observation = coordinator?.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, _ in
             self?.updateRotation { _ in }
         }
         updateRotation {
