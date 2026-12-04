@@ -50,6 +50,9 @@ public final class ElementCallScreenContext {
     /// Whether the full-screen chrome is up. Down to begin with, so entering full screen is the
     /// picture and nothing else, and a single tap brings the controls back.
     public var isFullscreenChromeVisible = false
+    /// Which button's Low bandwidth explanation is showing (055 R6, R8). A way of looking, here for
+    /// the reason `fullscreenTileID` is.
+    var lowBandwidthExplanation: ElementCallLowBandwidthExplanation?
     /// Whether the stage's own chrome is up, and why not (spec 017). Here for the reason the flag
     /// above is: a preview and the harness can construct the context, and nothing else.
     var stageChrome = ElementCallChromeVisibility()
@@ -63,6 +66,8 @@ public final class ElementCallScreenContext {
     fileprivate var handler: ((ElementCallScreenViewAction) -> Void)?
     /// Built by ``harness(state:style:onHostAction:)``: transitions are faked here, not projected.
     private var isHarness = false
+    /// The harness's remote tiles that had video when Low bandwidth mode came on.
+    @ObservationIgnored private var remoteVideoBeforeLowBandwidth: Set<MatrixRTCTileID> = []
     
     fileprivate init(viewState: ElementCallScreenViewState, style: ElementCallStyle) {
         self.viewState = viewState
@@ -129,6 +134,9 @@ public final class ElementCallScreenContext {
             case .toggleScreenShare:
                 context.viewState.isScreenSharing.toggle()
                 context.viewState.presentedSheet = nil
+            case let .setLowBandwidthMode(isOn):
+                context.applyLowBandwidthMode(isOn)
+                context.viewState.presentedSheet = nil
             case .toggleLoudspeaker:
                 let state = context.viewState
                 context.viewState.audioOutput = state.isLoudspeaker ? state.audioOutputs.first { $0.kind != .speaker } ?? .receiver : .speaker
@@ -172,6 +180,23 @@ public final class ElementCallScreenContext {
             }
         }
         return context
+    }
+    
+    /// The controller's rules on the same value, for a harness with no controller: the camera saved
+    /// and restored, a share stopped, remote cameras drawn off and given back.
+    private func applyLowBandwidthMode(_ isOn: Bool) {
+        if isOn {
+            guard viewState.lowBandwidthMode.turnOn(isCameraEnabled: viewState.isCameraEnabled) else { return }
+            remoteVideoBeforeLowBandwidth = Set(viewState.tiles.filter { !$0.isLocal && $0.hasVideo }.map(\.id))
+            viewState.isCameraEnabled = false
+            viewState.isScreenSharing = false
+            viewState.tiles = viewState.tiles.map { $0.isLocal || $0.isScreenShare ? $0 : $0.withVideo(false) }
+        } else {
+            guard let restoresCamera = viewState.lowBandwidthMode.turnOff() else { return }
+            viewState.isCameraEnabled = restoresCamera
+            viewState.tiles = viewState.tiles.map { remoteVideoBeforeLowBandwidth.contains($0.id) ? $0.withVideo(true) : $0 }
+        }
+        applyLocalMedia()
     }
     
     /// Our own tile follows the controls, as the live composition makes it: without this a harness
@@ -303,6 +328,9 @@ public final class ElementCallScreenViewModel {
             controller.setCameraEnabled(!controller.isCameraEnabled)
         case .switchCamera:
             controller.switchCamera()
+        case let .setLowBandwidthMode(isOn):
+            controller.setLowBandwidthMode(isOn)
+            context.viewState.presentedSheet = nil
         case .toggleScreenShare:
             controller.setScreenShareEnabled(!(controller.call?.isScreenSharing ?? false))
             // Only the More sheet offers it outside the bar, and a share is something to watch
@@ -421,6 +449,7 @@ public final class ElementCallScreenViewModel {
         state.audioOutputs = controller.audioOutputs
         state.audioOutput = controller.audioOutput
         state.isTileStatsVisible = controller.isTileStatsVisible
+        state.lowBandwidthMode = controller.lowBandwidthMode
         state.isMaximized = controller.isMaximized
         state.showsReactions = controller.showsReactions
         state.playsReactionSounds = controller.playsReactionSounds
@@ -495,6 +524,7 @@ public final class ElementCallScreenViewModel {
                                  youLabel: L10n.you,
                                  isLocalMicrophoneMuted: controller.isMicrophoneMuted,
                                  localHasVideo: controller.isCameraEnabled,
+                                 isLowBandwidth: controller.lowBandwidthMode.isOn,
                                  missingKeys: call.membersMissingKeys,
                                  // The flag is read before any stats, so that with the overlay down
                                  // none of them enters this method's observation access list.
@@ -653,6 +683,7 @@ public final class ElementCallScreenViewModel {
                       youLabel: String,
                       isLocalMicrophoneMuted: Bool,
                       localHasVideo: Bool,
+                      isLowBandwidth: Bool = false,
                       missingKeys: Set<String> = [],
                       stats: (MatrixRTCTile) -> String? = { _ in nil }) -> [ElementCallTile] {
         func tile(_ ref: MatrixRTCTileRef) -> ElementCallTile {
@@ -680,7 +711,9 @@ public final class ElementCallScreenViewModel {
                                    avatarURL: profile?.avatarURL,
                                    isLocal: tile.isLocal,
                                    isMicrophoneMuted: tile.isMicrophoneMuted,
-                                   hasVideo: tile.hasVideo,
+                                   // A paused camera still reports video: drawn camera-off rather
+                                   // than as a black frame (055 C4). A share is received (R21).
+                                   hasVideo: tile.hasVideo && !(isLowBandwidth && tile.kind == .person),
                                    isSpeaking: tile.isSpeaking,
                                    handPosition: tile.handRaisedPosition,
                                    // Ours is never a hero even if something upstream said so: it is

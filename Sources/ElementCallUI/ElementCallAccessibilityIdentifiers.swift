@@ -43,6 +43,12 @@ public nonisolated enum ElementCallAccessibilityIdentifiers {
     public static let moreSheet = "\(prefix).moreSheet"
     /// The raised-hand banner's Cancel, which lowers our hand.
     public static let lowerHand = "\(prefix).lowerHand"
+    /// Low bandwidth mode's switch in the More sheet, its banner, the banner's Cancel, and the
+    /// explanation the camera and share buttons show during it (055).
+    public static let lowBandwidthMode = "\(prefix).lowBandwidthMode"
+    public static let lowBandwidthIndicator = "\(prefix).lowBandwidthIndicator"
+    public static let turnOffLowBandwidthMode = "\(prefix).turnOffLowBandwidthMode"
+    public static let lowBandwidthExplanation = "\(prefix).lowBandwidthExplanation"
     /// The picker, and each reaction in it by its catalogue name, which is the same on every client.
     public static let reactionSheet = "\(prefix).reactionSheet"
     public static func reaction(_ kind: MatrixRTCReactionKind) -> String {
