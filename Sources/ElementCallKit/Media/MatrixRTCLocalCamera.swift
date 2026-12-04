@@ -92,8 +92,8 @@ public final class MatrixRTCLocalCamera {
         isFrontFacing = try capturer.switchCamera()
     }
     
-    /// Frames carry the orientation as metadata; pixels are not rotated. Kept while stopped, so a
-    /// start tags its first frame correctly.
+    /// Frames are tagged from the camera's own rotation coordinator, which follows gravity; this is
+    /// only what they are tagged from before it has an angle. Kept while stopped for that reason.
     public func setInterfaceOrientation(_ orientation: UIInterfaceOrientation) {
         self.orientation = orientation
         guard capturesCamera else { return }
