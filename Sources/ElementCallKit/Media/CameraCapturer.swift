@@ -85,6 +85,23 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
         var track: FfiLocalTrack?
         var isFrontFacing = true
         var rotation: FfiVideoRotation = .deg0
+        /// Only for the moment before the coordinator has an angle.
+        var interfaceOrientation: UIInterfaceOrientation = .portrait
+        /// The open camera's, replaced with the camera: it is what the frames are tagged from.
+        var coordinator: AVCaptureDevice.RotationCoordinator?
+        var coordinatorObservation: NSKeyValueObservation?
+        
+        mutating func updateRotation() {
+            let degrees = CameraRotation.degrees(coordinatorAngle: coordinator?.videoRotationAngleForHorizonLevelCapture,
+                                                 interfaceOrientation: interfaceOrientation,
+                                                 isFrontFacing: isFrontFacing)
+            rotation = switch degrees {
+            case 90: .deg90
+            case 180: .deg180
+            case 270: .deg270
+            default: .deg0
+            }
+        }
     }
     
     /// - Parameter onLocalFrame: a copy of each published frame for the self view.
@@ -175,18 +192,27 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
         return isFrontFacing
     }
     
-    /// Called by the owner when the interface orientation changes; frames carry it, pixels are not rotated.
+    /// The fallback for the moment before the camera's coordinator has an angle; frames carry the
+    /// result, pixels are not rotated.
     func setInterfaceOrientation(_ orientation: UIInterfaceOrientation) {
-        // Same table as libwebrtc's RTCCameraVideoCapturer, expressed in interface orientation
-        // (interface landscapeLeft is the device turned to landscapeRight).
-        let rotation: FfiVideoRotation = switch orientation {
-        case .portrait: .deg90
-        case .portraitUpsideDown: .deg270
-        case .landscapeLeft: isFrontFacing ? .deg0 : .deg180
-        case .landscapeRight: isFrontFacing ? .deg180 : .deg0
-        default: .deg90
+        updateRotation { $0.interfaceOrientation = orientation }
+    }
+    
+    /// Applies `change` and retags, logging when the tag moved: one line per turn of the phone
+    /// rather than per frame, and the one a bug report about a sideways picture needs.
+    private func updateRotation(_ change: (inout State) -> Void) {
+        let line = state.withLock { state -> String? in
+            let before = state.rotation
+            change(&state)
+            state.updateRotation()
+            guard before != state.rotation else { return nil }
+            let angle = state.coordinator?.videoRotationAngleForHorizonLevelCapture
+            return "Camera rotation \(state.rotation) (\(state.isFrontFacing ? "front" : "back"), "
+                + "coordinator \(angle.map { "\(Int($0))°" } ?? "none"), interface \(state.interfaceOrientation.rawValue))"
         }
-        state.withLock { $0.rotation = rotation }
+        if let line {
+            MatrixRTCLog.info(line)
+        }
     }
     
     // MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
@@ -266,11 +292,23 @@ final nonisolated class CameraCapturer: NSObject, AVCaptureVideoDataOutputSample
             + "\(String(format: "%.1f", format.videoFieldOfView))°, sending \(choice.output.width)x\(choice.output.height)")
         
         let previous = state.withLock { state -> AVCaptureSession? in
-            defer {
-                state.session = session
-                state.isFrontFacing = device.position == .front
-            }
+            defer { state.session = session }
             return state.session
+        }
+        // Each camera is mounted its own way, so it is retagged from its own coordinator at once rather
+        // than at the next turn of the phone. The observation retags on every turn after that.
+        //
+        // Not on a Mac, where an iPad app's camera arrives already cropped to the window's interface
+        // orientation and the coordinator answers 0° for every window shape: the table, from that
+        // same interface orientation, is the right answer there (#51).
+        let coordinator = ProcessInfo.processInfo.isiOSAppOnMac ? nil : AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        let observation = coordinator?.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, _ in
+            self?.updateRotation { _ in }
+        }
+        updateRotation {
+            $0.isFrontFacing = device.position == .front
+            $0.coordinator = coordinator
+            $0.coordinatorObservation = observation
         }
         // startRunning blocks; never on the main thread.
         queue.async {
