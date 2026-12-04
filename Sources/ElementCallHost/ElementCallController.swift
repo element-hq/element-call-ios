@@ -118,6 +118,9 @@ public final class ElementCallController {
     public private(set) var audioOutput: CallAudioOutput?
     public private(set) var isMaximized = true
     public private(set) var isTileStatsVisible = false
+    /// Per call, never stored: every call starts with it off (055 R3). Changed only through
+    /// ``setLowBandwidthMode(_:)``.
+    public internal(set) var lowBandwidthMode = ElementCallLowBandwidthMode()
     /// Whether received reactions rise as bubbles, from ``preferences``; set with
     /// ``setShowsReactions(_:)`` (043 R6).
     public private(set) var showsReactions: Bool
@@ -482,6 +485,7 @@ public final class ElementCallController {
         // The microphone starts on, whether starting or joining (045 R19).
         pendingMicrophoneMuted = false
         isCameraChosenByUser = false
+        lowBandwidthMode = ElementCallLowBandwidthMode()
         refreshPermissions()
         // The host's intent, when it gave one, is the settled one at once (C24); otherwise the room
         // answers, in the lobby while it loads or before the join.
@@ -694,6 +698,7 @@ public final class ElementCallController {
         if connection == .lobby, lobby?.phase != .ready {
             return
         }
+        guard !isCameraChangeTakenByLowBandwidthMode(enabled) else { return }
         Task {
             defer { updateLobbyCamera() }
             do {
@@ -722,6 +727,9 @@ public final class ElementCallController {
                 pendingCameraEnabled = enabled
                 isCameraChosenByUser = true
                 try await call?.setCameraEnabled(enabled)
+                if let call {
+                    await stopCameraIfLowBandwidth(call)
+                }
             } catch {
                 log(.warning, "could not \(enabled ? "enable" : "disable") the camera: \(error)")
             }
@@ -748,7 +756,8 @@ public final class ElementCallController {
     public func setScreenShareEnabled(_ enabled: Bool) {
         // Only starting is gated. Stopping stays available unconditionally so a share already in
         // flight can always be ended, whatever the option says.
-        guard options.isScreenSharingEnabled || !enabled else { return }
+        // Nor during Low bandwidth mode (055 R2).
+        guard !enabled || (options.isScreenSharingEnabled && !lowBandwidthMode.isOn) else { return }
         Task {
             guard let call else { return }
             if enabled {
@@ -990,6 +999,8 @@ public final class ElementCallController {
         // Read here, once: a change mid-call waits for the next join (043 R16a). A codec this device
         // no longer encodes is published as Auto, and left in the store (R15).
         call.videoCodec = MatrixRTCClient.supportedVideoCodecs().contains(videoCodec) ? videoCodec : .auto
+        // Before the call is visible, so the first constraint the stage writes already has it (R17).
+        call.setLowBandwidth(lowBandwidthMode.isOn)
         guard !Task.isCancelled else {
             await abandon(rtcCall: rtcCall, call: call, roomID: room.roomID)
             return
@@ -1173,12 +1184,17 @@ public final class ElementCallController {
             if permissions.permission(for: .camera) == .granted, !Task.isCancelled {
                 try? await call.setCameraEnabled(true)
             } else if await permissions.request(.camera) {
-                if !Task.isCancelled {
+                // The dialog may have been answered after Low bandwidth mode came on (055 C7).
+                if !Task.isCancelled, !lowBandwidthMode.isOn {
                     try? await call.setCameraEnabled(true)
                 }
             } else {
                 pendingCameraEnabled = false
+                if lowBandwidthMode.isOn {
+                    lowBandwidthMode.cameraToRestore = false
+                }
             }
+            await stopCameraIfLowBandwidth(call)
         }
         guard !Task.isCancelled else {
             await abandon(rtcCall: rtcCall, call: call, roomID: room.roomID)

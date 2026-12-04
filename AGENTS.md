@@ -307,6 +307,9 @@ of it. Note the **iPad entry has always been landscape**: the snapshot library's
 means `iPad10_2(.landscape)` while its bare `iPhoneX` means portrait. There is no iPad portrait
 coverage.
 
+A preview that would look the same on every device, such as a component or one more state of a
+screen the other previews already cover, adds `.snapshotOnPhoneOnly()`: one image instead of three.
+
 ---
 
 ## The stage's two layouts
@@ -470,6 +473,10 @@ stripped from an app that never makes them.
 - File headers come from `.swiftpm/xcode/xcshareddata/IDETemplateMacros.plist`. One copyright line.
 - Previews for every main state, `PreviewProvider` not `#Preview`, conforming to `TestablePreview` so
   the snapshot cases generate.
+- **Keep snapshots to what is necessary.** The references are plain blobs, not LFS, because
+  SwiftPM never fetches LFS objects for a host (CONTRIBUTING.md), so every image stays in every
+  clone for good. A preview pins a state no other one shows; a component, or a state whose layout
+  other previews already cover, adds `.snapshotOnPhoneOnly()`.
 - Accessibility identifiers on the call UI are **public API**: an external interop rig pins against
   them, and the UI tests in `Example/` now do too. A rename is a breaking change and its test will
   tell you so. Note that `control(for:)` derives a control's identifier from its *icon*, so a button

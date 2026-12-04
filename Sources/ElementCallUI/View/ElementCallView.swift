@@ -158,6 +158,13 @@ struct ElementCallView: View {
                 applyStageChrome(.rotated(isLandscape: isLandscape))
                 closeReactionsSheet()
             }
+            // Here, where it is always mounted: the banner unmounts with the full-screen chrome.
+            // Said once rather than a live region, which would be read again at every show (C15).
+            .onChange(of: context.viewState.showsLowBandwidthIndicator) { _, isOn in
+                if isOn {
+                    AccessibilityNotification.Announcement(L10n.lowBandwidthModeOn).post()
+                }
+            }
             // Announced as it comes and goes, never per entry, so an outage is one sentence rather
             // than a burst (034 R40).
             .onChange(of: context.viewState.interruptions.isEmpty) { _, isEmpty in
