@@ -107,7 +107,13 @@ extension ElementCallController {
     /// The camera from the settled intent, unless the user has chosen meanwhile (045 C24).
     func seedCameraFromSettledIntent() {
         guard !isCameraChosenByUser else { return }
-        pendingCameraEnabled = settledIntent == .video && permissions.permission(for: .camera) != .refused
+        let isOn = settledIntent == .video && permissions.permission(for: .camera) != .refused
+        // During Low bandwidth mode the intent is what the mode restores, not the camera (055 R5).
+        if lowBandwidthMode.isOn {
+            lowBandwidthMode.cameraToRestore = isOn
+        } else {
+            pendingCameraEnabled = isOn
+        }
     }
     
     /// A direct chat rings, a group call is an invitation rather than a summons. Either only when
