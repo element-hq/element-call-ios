@@ -13,6 +13,19 @@ version will actually read it.
 
 _Nothing yet._
 
+## 0.3.1 - 2026-12-04
+
+
+
+### What's Changed
+
+🐛 Bugfixes
+* Fix camera orientation on iPhone Duo by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/117
+* Fix a crash when resizing a call window on Mac (desktop app) by @BillCarsonFr in https://github.com/element-hq/element-call-ios/pull/119
+
+
+**Full Changelog**: https://github.com/element-hq/element-call-ios/compare/0.3.0...0.3.1
+
 ## 0.3.0 - 2026-12-02
 
 - **Call lobby (045).** A call in a room that is not a direct chat opens on a lobby before joining.

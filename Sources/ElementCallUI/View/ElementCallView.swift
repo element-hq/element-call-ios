@@ -153,7 +153,7 @@ struct ElementCallView: View {
                        value: context.viewState.presentedSheet == .reactions)
             .frame(width: geometry.size.width, height: geometry.size.height)
             // In landscape the status bar goes with the chrome; in portrait it stays (R8, R9).
-            .statusBarHidden(fullscreenTile != nil ? !context.isFullscreenChromeVisible : isTopBarHideable(isLandscape: isLandscape) && !isStageChromeVisible)
+            .statusBarHidden(isStatusBarHidden(isLandscape: isLandscape))
             .onChange(of: isLandscape) { _, isLandscape in
                 applyStageChrome(.rotated(isLandscape: isLandscape))
                 closeReactionsSheet()
@@ -341,6 +341,17 @@ struct ElementCallView: View {
         let summary = ElementCallLobbySummary.height + Self.topChromeSpacing
         return .init(top: summary,
                      bottom: ElementCallFloatingControls.lobbyClearance + ElementCallStageLayout.Metrics.spacing)
+    }
+    
+    /// Never on a Mac, which has no status bar for an iPad app to hide. Changing it there still
+    /// changes the window's safe area, and when resizing crosses square that change lands inside
+    /// AppKit's layout pass, where a window sized to its content throws and the app crashes.
+    private func isStatusBarHidden(isLandscape: Bool) -> Bool {
+        guard !ProcessInfo.processInfo.isiOSAppOnMac else { return false }
+        if fullscreenTile != nil {
+            return !context.isFullscreenChromeVisible
+        }
+        return isTopBarHideable(isLandscape: isLandscape) && !isStageChromeVisible
     }
     
     /// Whether the top bar goes with the control bar: in landscape (017 R1), and in a one-to-one
