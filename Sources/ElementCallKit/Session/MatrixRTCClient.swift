@@ -66,19 +66,33 @@ public final class MatrixRTCClient {
         return MatrixRTCRoom(roomID: roomID, rtcRoom: rtcRoom)
     }
     
-    /// The core's `room`, bounded by ``seedingTimeout``.
+    /// The core's room, seeded within ``seedingTimeout``, or shut down.
     ///
-    /// A race rather than a task group: the bindings' futures ignore cancellation, so a group would
-    /// wait for the losing call anyway, which is the hang this exists to escape. A room that becomes
-    /// ready after its caller gave up is shut down at once, or the core would refuse the next attempt
-    /// to open it.
+    /// Opened with `openRoom` and waited on separately, never with the core's `room`: the bindings'
+    /// futures ignore cancellation, so an open that never seeds held the room until the process
+    /// died, and every later open of it failed as already open. Here giving up is a `shutdown`,
+    /// which ends the wait, the room's feeds and its claim on the room id.
+    ///
+    /// A race rather than a task group, for the same reason: a group would wait for the losing
+    /// call anyway. Ended by the timer or by the caller's cancellation, which ends the stream.
     private func seededRoom(roomID: String, format: MatrixRTCMembershipFormat) async throws -> RtcRoom {
-        let client = client
-        let options = FfiRoomOptions(format: format.ffi)
-        let attempt = Task { try await client.room(roomId: roomID, options: options) }
+        let rtcRoom: RtcRoom
+        do {
+            rtcRoom = try await client.openRoom(roomId: roomID, options: FfiRoomOptions(format: format.ffi))
+        } catch {
+            MatrixRTCLog.error("Opening \(roomID) failed: \(error)")
+            throw MatrixRTCError.ffi("\(error)")
+        }
         
-        let (outcomes, continuation) = AsyncStream<Result<RtcRoom, any Error>?>.makeStream()
-        let waiter = Task { await continuation.yield(attempt.result) }
+        let (outcomes, continuation) = AsyncStream<Result<Void, any Error>?>.makeStream()
+        let waiter = Task {
+            do {
+                try await rtcRoom.waitUntilSeeded()
+                continuation.yield(.success(()))
+            } catch {
+                continuation.yield(.failure(error))
+            }
+        }
         let timer = Task { [clock] in
             try await clock.sleep(for: Self.seedingTimeout)
             continuation.yield(nil)
@@ -87,21 +101,22 @@ public final class MatrixRTCClient {
         let outcome = await iterator.next() ?? nil
         continuation.finish()
         timer.cancel()
-        waiter.cancel()
         
         switch outcome {
-        case .success(let rtcRoom):
+        case .success:
             return rtcRoom
         case .failure(let error):
             MatrixRTCLog.error("Opening \(roomID) failed: \(error)")
+            await rtcRoom.shutdown()
             throw MatrixRTCError.ffi("\(error)")
         case nil:
-            MatrixRTCLog.error("\(roomID) was not ready after \(Self.seedingTimeout); the core's log names the feed it waits on")
-            Task {
-                if let late = try? await attempt.value {
-                    await late.shutdown()
-                }
+            if Task.isCancelled {
+                MatrixRTCLog.info("Gave up opening \(roomID): cancelled")
+            } else {
+                MatrixRTCLog.error("\(roomID) was not ready after \(Self.seedingTimeout); the core's log names the feed it waits on")
             }
+            // Fails the wait, so `waiter` ends too.
+            await rtcRoom.shutdown()
             throw MatrixRTCError.roomNotReady(roomID: roomID)
         }
     }
