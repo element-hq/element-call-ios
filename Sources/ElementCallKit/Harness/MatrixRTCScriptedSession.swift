@@ -31,6 +31,8 @@ public final nonisolated class MatrixRTCScriptedSession: MediaSessionProtocol, S
         public let time: Duration
         public let stream: MatrixRTCStreamRef
         public let constraints: MatrixRTCVideoConstraints
+        /// Asked for at the lowest layer rather than a size: a share in Low bandwidth mode (055).
+        public let isLowestQuality: Bool
     }
     
     private struct State: Sendable {
@@ -320,7 +322,8 @@ public final nonisolated class MatrixRTCScriptedSession: MediaSessionProtocol, S
         }
         let record = ConstraintsRecord(time: clock.elapsed,
                                        stream: MatrixRTCStreamRef(memberID: memberId, kind: .init(kind)),
-                                       constraints: .init(isEnabled: constraints.enabled, isVisible: constraints.visible, pixelSize: size))
+                                       constraints: .init(isEnabled: constraints.enabled, isVisible: constraints.visible, pixelSize: size),
+                                       isLowestQuality: constraints.detail == .quality(limit: .low))
         state.withLock { $0.constraints.append(record) }
     }
     

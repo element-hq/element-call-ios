@@ -130,7 +130,20 @@ struct ElementCallFloatingControls: View {
         VStack(spacing: Self.lobbySpacing) {
             Spacer()
             // Over the stage rather than in the clearance, so the tiles do not move when a hand
-            // goes up. Not under the picker, whose scrim it would show through.
+            // goes up. Not under the picker, whose scrim it would show through. With both up, the
+            // hand's is nearest the bar. The explanation sits above them, with the banner it names
+            // in view just under it.
+            if let explanation = context.lowBandwidthExplanation, context.viewState.lowBandwidthMode.isOn, !isPickerShown {
+                ElementCallLowBandwidthTooltip(text: explanation.text) {
+                    context.lowBandwidthExplanation = nil
+                }
+                .frame(maxWidth: ElementCallControlsView.length(controls: 5, along: .horizontal))
+                .transition(.opacity)
+            }
+            if context.viewState.showsLowBandwidthIndicator, !isPickerShown {
+                ElementCallLowBandwidthBanner(context: context)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
             if context.viewState.showsRaisedHandBanner, !isPickerShown {
                 ElementCallRaisedHandBanner(context: context)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -147,6 +160,13 @@ struct ElementCallFloatingControls: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: context.viewState.showsRaisedHandBanner)
+        .animation(.easeInOut(duration: 0.25), value: context.viewState.showsLowBandwidthIndicator)
+        .animation(.easeInOut(duration: 0.2), value: context.lowBandwidthExplanation)
+        .onChange(of: context.viewState.lowBandwidthMode.isOn) { _, isOn in
+            if !isOn {
+                context.lowBandwidthExplanation = nil
+            }
+        }
         .animation(.easeInOut(duration: 0.3), value: lobby == nil)
     }
 }

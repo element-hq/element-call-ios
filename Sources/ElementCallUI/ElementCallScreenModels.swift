@@ -174,6 +174,8 @@ public nonisolated struct ElementCallScreenViewState: Equatable, Sendable {
     /// What the service interruptions list shows, at most one entry per kind; empty when nothing is
     /// interrupted, which is when the indicator goes (034 R35).
     public var interruptions: [ElementCallInterruption] = []
+    /// Low bandwidth mode for this call (055).
+    public var lowBandwidthMode = ElementCallLowBandwidthMode()
     /// The lobby, while the call is in it (045); nil otherwise.
     public var lobby: ElementCallLobbyViewState?
     /// The call opened on a lobby, which it still did after Join: our tile was on the stage from the
@@ -224,7 +226,21 @@ public nonisolated struct ElementCallScreenViewState: Equatable, Sendable {
         if isScreenSharingEnabled {
             actions.append(.screenShare)
         }
+        if showsLowBandwidthModeControl {
+            actions.append(.lowBandwidthMode)
+        }
         return actions
+    }
+    
+    /// A group call, more than two members ourselves included (055 R19): the count that offers
+    /// reactions, so the switch is only ever behind `…`. Never in the lobby, which has our tile only.
+    public var showsLowBandwidthModeControl: Bool {
+        lobby == nil && peopleCount >= 3
+    }
+    
+    /// Shown for the whole mode, one-to-one included, where it is the only way out (055 R20).
+    public var showsLowBandwidthIndicator: Bool {
+        lowBandwidthMode.isOn
     }
     
     /// The control before hang-up, if any. The bar keeps to five full-size controls (009 R17), so
@@ -318,6 +334,13 @@ extension ElementCallTile {
         return tile
     }
     
+    /// A copy with video on or off, for the harness's Low bandwidth mode (055).
+    func withVideo(_ hasVideo: Bool) -> ElementCallTile {
+        var tile = self
+        tile.hasVideo = hasVideo
+        return tile
+    }
+    
     /// A copy with no hand shown, whoever's tile it is; the hand is still up (009 R33).
     nonisolated func withHandHidden() -> ElementCallTile {
         var tile = self
@@ -374,6 +397,20 @@ public nonisolated enum ElementCallBarAction: Sendable, Hashable {
     case raisedHand
     case reactions
     case screenShare
+    /// Low bandwidth mode's switch, in group calls only (055 R19).
+    case lowBandwidthMode
+}
+
+/// A button that explains itself in Low bandwidth mode instead of acting (055 R6, R8).
+enum ElementCallLowBandwidthExplanation: Equatable {
+    case camera, screenShare
+    
+    var text: String {
+        switch self {
+        case .camera: L10n.lowBandwidthCameraUnavailable
+        case .screenShare: L10n.lowBandwidthScreenShareUnavailable
+        }
+    }
 }
 
 /// What the control bar shows before hang-up (`ElementCallScreenViewState.barSlot`).
@@ -476,6 +513,8 @@ public nonisolated enum ElementCallScreenViewAction: Sendable {
     case setVideoCodec(MatrixRTCVideoCodec)
     case setAllowsLiveKitGetToken(Bool)
     case setSoundEffectsVolume(Float)
+    /// The More switch and the banner's Cancel (055 C2).
+    case setLowBandwidthMode(Bool)
     /// The slider was let go: one short sound at the volume chosen (037 R24).
     case playSoundEffectsVolumeSample
     case minimize

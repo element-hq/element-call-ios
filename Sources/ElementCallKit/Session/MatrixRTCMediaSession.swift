@@ -103,6 +103,10 @@ public final class MatrixRTCMediaSession {
         pendingScreenShare ?? localState?.isScreenSharing ?? false
     }
     
+    /// Low bandwidth mode (055): remote cameras paused, screen shares at their lowest layer. Set by
+    /// the controller, which owns the mode; this only shapes what is asked of the SFU.
+    public private(set) var isLowBandwidth = false
+    
     private var pendingScreenShare: Bool?
     @ObservationIgnored private var screenShareIntentDeadline: Task<Void, Never>?
     private static let screenShareIntentTimeout = Duration.seconds(10)
@@ -418,9 +422,10 @@ public final class MatrixRTCMediaSession {
         isFrontCamera = camera.isFrontFacing
     }
     
-    /// Anyone (us included) has video worth showing.
+    /// Anyone (us included) has video worth showing. In Low bandwidth mode nobody else does, a
+    /// received share included, so leaving the app behaves as in a call with no video (055 R18, C13).
     public var hasVideo: Bool {
-        (isCameraEnabled && !isCameraInterrupted) || tiles.detail.values.contains { $0.hasVideo }
+        (isCameraEnabled && !isCameraInterrupted) || (!isLowBandwidth && tiles.detail.values.contains { $0.hasVideo })
     }
     
     /// What a single-tile surface (Picture in Picture) should show: the spotlight tile if it still
@@ -434,7 +439,8 @@ public final class MatrixRTCMediaSession {
     /// picture and nobody else is shown if it has not, so the window falls to its placeholder
     /// rather than to whoever ranks first. A tile that has left falls back as ever.
     public func pictureInPictureCandidate(spotlight: MatrixRTCTileID?, isExact: Bool = false) -> MatrixRTCTileID? {
-        Self.pictureInPictureCandidate(tiles: tiles,
+        // The window shows the placeholder in Low bandwidth mode, as for a call with no video (055 R18).
+        Self.pictureInPictureCandidate(tiles: isLowBandwidth ? .init(order: tiles.order, detail: [:]) : tiles,
                                        localMemberID: localMemberID,
                                        isLocalCameraAvailable: isCameraEnabled && !isCameraInterrupted,
                                        spotlight: spotlight,
@@ -692,18 +698,46 @@ public final class MatrixRTCMediaSession {
         guard appliedConstraints[key] != constraints else { return }
         appliedConstraints[key] = constraints
         MatrixRTCLog.info("Constraints for \(memberID) (\(kind)): enabled=\(constraints.isEnabled) visible=\(constraints.isVisible) size=\(constraints.pixelSize.map { "\(Int($0.width))x\(Int($0.height))" } ?? "auto")")
-        
-        let detail: FfiVideoDetail = if constraints.isVisible, let size = constraints.pixelSize {
+        send(constraints, for: key)
+    }
+    
+    /// Turns Low bandwidth mode on or off for what is received, and re-sends every stream's last ask
+    /// through it. Not the core's `setReceiveVideo`: in 0.6.1 it pauses screen shares too, and a
+    /// share published while it is off never reaches the roster (hq 055 ios.md, Revision 2).
+    public func setLowBandwidth(_ isOn: Bool) {
+        guard isLowBandwidth != isOn else { return }
+        isLowBandwidth = isOn
+        MatrixRTCLog.info("Low bandwidth \(isOn ? "on" : "off"): re-sending \(appliedConstraints.count) streams")
+        for (key, asked) in appliedConstraints {
+            send(asked, for: key)
+        }
+    }
+    
+    /// What reaches the core for a stream: the stage's ask, rewritten by the mode. The ask stays
+    /// what is de-duplicated and shown in tile stats, so the two never disagree after a flip.
+    private func send(_ asked: MatrixRTCVideoConstraints, for key: MatrixRTCStreamRef) {
+        let constraints = Self.constraintsToSend(asked, kind: key.kind, isLowBandwidth: isLowBandwidth)
+        let mediaSession = mediaSession
+        mediaRequests.async {
+            mediaSession.setConstraints(memberId: key.memberID, kind: key.kind.ffi, constraints: constraints)
+        }
+    }
+    
+    /// A stream nobody constrained is paused by the core, so a joiner's camera needs nothing here.
+    nonisolated static func constraintsToSend(_ asked: MatrixRTCVideoConstraints,
+                                              kind: MatrixRTCStreamKind,
+                                              isLowBandwidth: Bool) -> FfiMediaConstraints {
+        let isVisible = asked.isVisible && !(isLowBandwidth && kind == .camera)
+        let detail: FfiVideoDetail = if !isVisible {
+            .auto
+        } else if isLowBandwidth, kind == .screenShare {
+            .quality(limit: .low)
+        } else if let size = asked.pixelSize {
             .dimensions(width: UInt32(size.width), height: UInt32(size.height))
         } else {
             .auto
         }
-        let mediaSession = mediaSession
-        mediaRequests.async {
-            mediaSession.setConstraints(memberId: memberID,
-                                        kind: kind.ffi,
-                                        constraints: FfiMediaConstraints(enabled: constraints.isEnabled, visible: constraints.isVisible, detail: detail))
-        }
+        return FfiMediaConstraints(enabled: asked.isEnabled, visible: isVisible, detail: detail)
     }
     
     /// Returns once every constraint and window declared so far has reached the session.

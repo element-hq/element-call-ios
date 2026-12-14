@@ -21,6 +21,11 @@ struct ElementCallControlsView: View {
     @Environment(\.elementCallStyle) private var style
     var axis: Axis = .horizontal
     
+    /// Where focus goes once Low bandwidth mode is off: the banner's Cancel took the focused
+    /// element with it (055 C16).
+    @AccessibilityFocusState private var isCameraAccessibilityFocused: Bool
+    @FocusState private var isCameraFocused: Bool
+    
     /// Five fit the 375 pt side of the smallest phone at this size, and the bar never holds more
     /// (`barSlot`). Six would need 44 pt, which design tried and found busy.
     static let buttonSize: CGFloat = 56
@@ -47,6 +52,11 @@ struct ElementCallControlsView: View {
     
     var body: some View {
         buttons
+            .onChange(of: context.viewState.lowBandwidthMode.isOn) { _, isOn in
+                guard !isOn else { return }
+                isCameraAccessibilityFocused = true
+                isCameraFocused = true
+            }
             .padding(8)
             // The bar is the glass (R46) and the buttons sit on it with their own fills: design's
             // decision after seeing the three shapes on a phone. Glass on glass flattens the inner
@@ -98,16 +108,37 @@ struct ElementCallControlsView: View {
     }
     
     /// As the microphone, for a refused camera: its tap behaves as in a call (045 R28, 042 C5).
+    /// In Low bandwidth mode it shows the camera off and explains instead (055 R4, R6).
+    ///
+    /// One button either way, so it keeps its identity, and focus, as the mode goes off (C16).
     private var cameraButton: some View {
         let state = context.viewState
         let isRefused = state.lobby?.isCameraRefused ?? false
-        let isOn = state.isCameraEnabled && !isRefused
+        let isLowBandwidth = state.lowBandwidthMode.isOn
+        let isOn = state.isCameraEnabled && !isRefused && !isLowBandwidth
         return controlButton(icon: isOn ? .videoCall : .videoCallOff,
-                             isActive: isOn,
+                             isActive: isOn || isLowBandwidth,
                              isEnabled: !(state.lobby?.isLoading ?? false),
-                             looksUnavailable: isRefused,
+                             looksUnavailable: isRefused || isLowBandwidth,
+                             unavailableValue: isLowBandwidth ? L10n.a11yUnavailableLowBandwidth : L10n.a11yUnavailable,
                              label: isOn ? L10n.a11yTurnCameraOff : L10n.a11yTurnCameraOn) {
-            context.send(viewAction: .toggleCamera)
+            if isLowBandwidth {
+                explain(.camera)
+            } else {
+                context.send(viewAction: .toggleCamera)
+            }
+        }
+        .lowBandwidthExplanation(isLowBandwidth ? .camera : nil)
+        .accessibilityFocused($isCameraAccessibilityFocused)
+        .focused($isCameraFocused)
+    }
+    
+    /// In Low bandwidth mode a tap explains instead of acting (055 R6, R8), and a second hides it.
+    private func explain(_ explanation: ElementCallLowBandwidthExplanation) {
+        context.lowBandwidthExplanation = context.lowBandwidthExplanation == explanation ? nil : explanation
+        if context.lowBandwidthExplanation != nil {
+            // A tooltip appearing is not reliably read, so it is said as well.
+            AccessibilityNotification.Announcement(explanation.text).post()
         }
     }
     
@@ -199,11 +230,27 @@ struct ElementCallControlsView: View {
                 context.send(viewAction: .present(.reactions))
             }
         case .screenShare:
+            let isLowBandwidth = state.lowBandwidthMode.isOn
+            // Checked before the reconnect's gate, so it explains the mode rather than going inert.
             controlButton(icon: .shareScreen,
-                          isActive: !state.isScreenSharing,
-                          isEnabled: state.isScreenShareControlEnabled,
-                          label: state.isScreenSharing ? L10n.a11yStopScreenShare : L10n.a11yStartScreenShare) {
-                context.send(viewAction: .toggleScreenShare)
+                          isActive: !state.isScreenSharing || isLowBandwidth,
+                          isEnabled: isLowBandwidth || state.isScreenShareControlEnabled,
+                          looksUnavailable: isLowBandwidth,
+                          unavailableValue: isLowBandwidth ? L10n.a11yUnavailableLowBandwidth : L10n.a11yUnavailable,
+                          label: state.isScreenSharing && !isLowBandwidth ? L10n.a11yStopScreenShare : L10n.a11yStartScreenShare) {
+                if isLowBandwidth {
+                    explain(.screenShare)
+                } else {
+                    context.send(viewAction: .toggleScreenShare)
+                }
+            }
+            .lowBandwidthExplanation(isLowBandwidth ? .screenShare : nil)
+        case .lowBandwidthMode:
+            // Only ever behind `…` (`showsLowBandwidthModeControl`); here for completeness.
+            controlButton(icon: .videoCallOff,
+                          isActive: !state.lowBandwidthMode.isOn,
+                          label: L10n.lowBandwidthMode) {
+                context.send(viewAction: .setLowBandwidthMode(!state.lowBandwidthMode.isOn))
             }
         }
     }
@@ -263,6 +310,7 @@ struct ElementCallControlsView: View {
                                isActive: Bool,
                                isEnabled: Bool = true,
                                looksUnavailable: Bool = false,
+                               unavailableValue: String = L10n.a11yUnavailable,
                                label: String,
                                action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -270,7 +318,7 @@ struct ElementCallControlsView: View {
         }
         .disabled(!isEnabled)
         .accessibilityLabel(label)
-        .accessibilityValue(isEnabled && !looksUnavailable ? "" : L10n.a11yUnavailable)
+        .accessibilityValue(isEnabled && !looksUnavailable ? "" : unavailableValue)
         .accessibilityIdentifier(ElementCallAccessibilityIdentifiers.control(for: icon))
     }
     
@@ -282,6 +330,14 @@ struct ElementCallControlsView: View {
             .foregroundStyle(!isEnabled ? style.theme.iconQuaternary : isHighlighted ? style.theme.iconOnSolidPrimary : style.theme.iconPrimary)
             .frame(width: Self.buttonSize, height: Self.buttonSize)
             .background(isHighlighted ? style.theme.bgActionPrimaryRest : style.theme.bgSubtleSecondary, in: Circle())
+    }
+}
+
+private extension View {
+    /// The explanation as a hint on focus and a pointer's hover tooltip (055 R6), empty outside the
+    /// mode. Unconditional, so the button keeps its identity.
+    func lowBandwidthExplanation(_ explanation: ElementCallLowBandwidthExplanation?) -> some View {
+        accessibilityHint(explanation?.text ?? "").help(explanation?.text ?? "")
     }
 }
 

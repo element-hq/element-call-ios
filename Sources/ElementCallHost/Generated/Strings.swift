@@ -110,8 +110,12 @@ package nonisolated enum L10n {
   package static var a11yTurnCameraOff: String { ElementCallLocalization.string("Localizable", "element_call_a11y_turn_camera_off") }
   /// Turn the camera on
   package static var a11yTurnCameraOn: String { ElementCallLocalization.string("Localizable", "element_call_a11y_turn_camera_on") }
+  /// Turn off Low bandwidth mode
+  package static var a11yTurnOffLowBandwidthMode: String { ElementCallLocalization.string("Localizable", "element_call_a11y_turn_off_low_bandwidth_mode") }
   /// Unavailable
   package static var a11yUnavailable: String { ElementCallLocalization.string("Localizable", "element_call_a11y_unavailable") }
+  /// Unavailable during Low bandwidth mode
+  package static var a11yUnavailableLowBandwidth: String { ElementCallLocalization.string("Localizable", "element_call_a11y_unavailable_low_bandwidth") }
   /// Unmute microphone
   package static var a11yUnmuteMicrophone: String { ElementCallLocalization.string("Localizable", "element_call_a11y_unmute_microphone") }
   /// Back
@@ -234,6 +238,14 @@ package nonisolated enum L10n {
   package static var lobbyMicrophoneDescription: String { ElementCallLocalization.string("Localizable", "element_call_lobby_microphone_description") }
   /// Start group call
   package static var lobbyStart: String { ElementCallLocalization.string("Localizable", "element_call_lobby_start") }
+  /// The camera can't be turned on during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner.
+  package static var lowBandwidthCameraUnavailable: String { ElementCallLocalization.string("Localizable", "element_call_low_bandwidth_camera_unavailable") }
+  /// Low bandwidth mode
+  package static var lowBandwidthMode: String { ElementCallLocalization.string("Localizable", "element_call_low_bandwidth_mode") }
+  /// Low bandwidth mode on
+  package static var lowBandwidthModeOn: String { ElementCallLocalization.string("Localizable", "element_call_low_bandwidth_mode_on") }
+  /// Screen sharing isn't available during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner.
+  package static var lowBandwidthScreenShareUnavailable: String { ElementCallLocalization.string("Localizable", "element_call_low_bandwidth_screen_share_unavailable") }
   /// Lower hand
   package static var lowerHand: String { ElementCallLocalization.string("Localizable", "element_call_lower_hand") }
   /// More options

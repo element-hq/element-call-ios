@@ -98,8 +98,8 @@ struct ControlBarSlotTests {
     func inAGroupTheSlotIsTheMenu() {
         let state = Fixtures.connected(tiles: Fixtures.group)
         #expect(state.barSlot == .more)
-        #expect(state.extraActions == [.raisedHand, .reactions])
-        #expect(Fixtures.connected(tiles: Fixtures.group, isScreenSharingEnabled: true).extraActions == [.raisedHand, .reactions, .screenShare])
+        #expect(state.extraActions == [.raisedHand, .reactions, .lowBandwidthMode])
+        #expect(Fixtures.connected(tiles: Fixtures.group, isScreenSharingEnabled: true).extraActions == [.raisedHand, .reactions, .screenShare, .lowBandwidthMode])
     }
     
     /// No hand and no reactions between two people (009 R33), so screen share alone has the slot.

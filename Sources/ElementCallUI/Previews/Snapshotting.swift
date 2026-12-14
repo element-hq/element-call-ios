@@ -24,7 +24,21 @@ struct SnapshotPerceptualPrecisionPreferenceKey: PreferenceKey {
     }
 }
 
+struct SnapshotPhoneOnlyPreferenceKey: PreferenceKey {
+    static var defaultValue = false
+    
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 extension SwiftUI.View {
+    /// Snapshots this preview on the portrait iPhone only. The references are plain blobs, not LFS,
+    /// so a preview whose iPad and landscape images would add nothing opts out of them.
+    func snapshotOnPhoneOnly() -> some SwiftUI.View {
+        preference(key: SnapshotPhoneOnlyPreferenceKey.self, value: true)
+    }
+    
     /// Use this modifier when you want to apply snapshot-specific preferences,
     /// like delay and precision, to the view.
     /// These preferences can then be retrieved and used elsewhere in your view hierarchy.

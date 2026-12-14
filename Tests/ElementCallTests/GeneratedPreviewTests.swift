@@ -53,6 +53,20 @@ extension PreviewTests {
         }
     }
 
+    @Test("ElementCallLowBandwidthBanner")
+    func elementCallLowBandwidthBanner() async throws {
+        for (index, preview) in ElementCallLowBandwidthBanner_Previews._allPreviews.enumerated() {
+            try await assertSnapshots(matching: preview, step: index)
+        }
+    }
+
+    @Test("ElementCallLowBandwidthTooltip")
+    func elementCallLowBandwidthTooltip() async throws {
+        for (index, preview) in ElementCallLowBandwidthTooltip_Previews._allPreviews.enumerated() {
+            try await assertSnapshots(matching: preview, step: index)
+        }
+    }
+
     @Test("ElementCallMoreSheet")
     func elementCallMoreSheet() async throws {
         for (index, preview) in ElementCallMoreSheet_Previews._allPreviews.enumerated() {

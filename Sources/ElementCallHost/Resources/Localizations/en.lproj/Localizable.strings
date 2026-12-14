@@ -47,7 +47,9 @@
 "element_call_a11y_switch_camera" = "Switch camera";
 "element_call_a11y_turn_camera_off" = "Turn the camera off";
 "element_call_a11y_turn_camera_on" = "Turn the camera on";
+"element_call_a11y_turn_off_low_bandwidth_mode" = "Turn off Low bandwidth mode";
 "element_call_a11y_unavailable" = "Unavailable";
+"element_call_a11y_unavailable_low_bandwidth" = "Unavailable during Low bandwidth mode";
 "element_call_a11y_unmute_microphone" = "Unmute microphone";
 "element_call_action_back" = "Back";
 "element_call_action_cancel" = "Cancel";
@@ -105,6 +107,10 @@
 "element_call_lobby_microphone_allow" = "Allow";
 "element_call_lobby_microphone_description" = "Allow access to the microphone to join.";
 "element_call_lobby_start" = "Start group call";
+"element_call_low_bandwidth_camera_unavailable" = "The camera can't be turned on during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner.";
+"element_call_low_bandwidth_mode" = "Low bandwidth mode";
+"element_call_low_bandwidth_mode_on" = "Low bandwidth mode on";
+"element_call_low_bandwidth_screen_share_unavailable" = "Screen sharing isn't available during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner.";
 "element_call_lower_hand" = "Lower hand";
 "element_call_more_title" = "More options";
 "element_call_ok" = "OK";

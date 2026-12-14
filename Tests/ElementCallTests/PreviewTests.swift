@@ -97,6 +97,7 @@ struct PreviewTests {
         let preferenceReadingView = preview.content
             .onPreferenceChange(SnapshotPrecisionPreferenceKey.self) { preferences.precision = $0 }
             .onPreferenceChange(SnapshotPerceptualPrecisionPreferenceKey.self) { preferences.perceptualPrecision = $0 }
+            .onPreferenceChange(SnapshotPhoneOnlyPreferenceKey.self) { preferences.isPhoneOnly = $0 }
         
         // Render an image of the view in order to trigger the preference updates to occur.
         let imageRenderer = ImageRenderer(content: preferenceReadingView)
@@ -104,7 +105,8 @@ struct PreviewTests {
         
         let sanitizedSuiteName = String(testName.dropLast(2))
         
-        for snapshotDevice in snapshotDevices {
+        let devices = preferences.isPhoneOnly ? snapshotDevices.filter { $0.name == "iPhone" } : snapshotDevices
+        for snapshotDevice in devices {
             guard var device = PreviewDevice(rawValue: snapshotDevice.device).snapshotDevice(isLandscape: snapshotDevice.isLandscape) else {
                 fatalError("Unknown device name: \(snapshotDevice.device)")
             }
@@ -202,6 +204,7 @@ private struct SnapshotFailure: Error, CustomStringConvertible {
 private class SnapshotPreferences: @unchecked Sendable {
     var precision: Float = 1
     var perceptualPrecision: Float = 1
+    var isPhoneOnly = false
     var fulfillmentPublisher: AnyPublisher<Bool, Never>?
 }
 

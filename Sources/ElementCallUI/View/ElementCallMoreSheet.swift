@@ -87,6 +87,16 @@ struct ElementCallMoreSheet: View {
                 isEnabled: state.isReactionControlEnabled) {
                     context.send(viewAction: .present(.reactions))
                 }
+        case .screenShare where state.lowBandwidthMode.isOn:
+            // Explained inline, in view without any input, and still reachable rather than
+            // disabled; activating it does nothing (055 R8, C8).
+            row(icon: .shareScreen,
+                title: L10n.screenShareStart,
+                subtitle: L10n.lowBandwidthScreenShareUnavailable,
+                identifier: ElementCallAccessibilityIdentifiers.screenShare,
+                isEnabled: false,
+                isActivatable: true,
+                unavailableValue: L10n.a11yUnavailableLowBandwidth) { }
         case .screenShare:
             row(icon: .shareScreen,
                 title: state.isScreenSharing ? L10n.screenShareStop : L10n.screenShareStart,
@@ -94,30 +104,62 @@ struct ElementCallMoreSheet: View {
                 isEnabled: state.isScreenShareControlEnabled) {
                     context.send(viewAction: .toggleScreenShare)
                 }
+        case .lowBandwidthMode:
+            // The sheet closes, so the banner that now says the mode is on is in view (055 R20).
+            lowBandwidthModeRow(isOn: state.lowBandwidthMode.isOn)
         }
     }
     
+    private func lowBandwidthModeRow(isOn: Bool) -> some View {
+        Toggle(isOn: Binding(get: { isOn }, set: { context.send(viewAction: .setLowBandwidthMode($0)) })) {
+            HStack(spacing: 16) {
+                style.icons.icon(.videoCallOff)
+                    .foregroundStyle(style.theme.iconSecondary)
+                    .accessibilityHidden(true)
+                Text(L10n.lowBandwidthMode)
+                    .font(style.theme.bodyLG)
+                    .foregroundStyle(style.theme.textPrimary)
+            }
+        }
+        .tint(style.theme.bgAccentRest)
+        .padding(.vertical, 14)
+        .accessibilityIdentifier(ElementCallAccessibilityIdentifiers.lowBandwidthMode)
+    }
+    
+    /// `isActivatable` keeps a row that looks unavailable reachable, for the one whose subtitle
+    /// explains why.
     private func row(icon: ElementCallIcon,
                      title: String,
+                     subtitle: String? = nil,
                      identifier: String,
                      isEnabled: Bool,
+                     isActivatable: Bool = false,
+                     unavailableValue: String = L10n.a11yUnavailable,
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 16) {
                 style.icons.icon(icon)
                     .foregroundStyle(isEnabled ? style.theme.iconSecondary : style.theme.iconQuaternary)
                     .accessibilityHidden(true)
-                Text(title)
-                    .font(style.theme.bodyLG)
-                    .foregroundStyle(isEnabled ? style.theme.textPrimary : style.theme.textSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(style.theme.bodyLG)
+                        .foregroundStyle(isEnabled ? style.theme.textPrimary : style.theme.textSecondary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(style.theme.bodySM)
+                            .foregroundStyle(style.theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .accessibilityValue(isEnabled ? "" : L10n.a11yUnavailable)
+        .disabled(!isEnabled && !isActivatable)
+        .accessibilityValue(isEnabled ? "" : unavailableValue)
         .accessibilityIdentifier(identifier)
     }
     
@@ -133,9 +175,12 @@ struct ElementCallMoreSheet: View {
 // MARK: - Previews
 
 struct ElementCallMoreSheet_Previews: PreviewProvider, TestablePreview {
-    static func sheet(isHandRaised: Bool = false, isScreenSharingEnabled: Bool = false) -> some View {
+    static func sheet(isHandRaised: Bool = false, isScreenSharingEnabled: Bool = false, isLowBandwidth: Bool = false) -> some View {
         var state = ElementCallPreviewFixtures.connected(tiles: ElementCallPreviewFixtures.group, isScreenSharingEnabled: isScreenSharingEnabled)
         state.isHandRaised = isHandRaised
+        if isLowBandwidth {
+            _ = state.lowBandwidthMode.turnOn(isCameraEnabled: true)
+        }
         return ElementCallMoreSheet(context: .preview(state: state))
             // The whole frame, as the Preferences sheet's previews do.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -148,5 +193,9 @@ struct ElementCallMoreSheet_Previews: PreviewProvider, TestablePreview {
             .previewDisplayName("More")
         sheet(isHandRaised: true, isScreenSharingEnabled: true)
             .previewDisplayName("Hand raised, screen share enabled")
+        // Its iPad and landscape layouts are the other previews'.
+        sheet(isScreenSharingEnabled: true, isLowBandwidth: true)
+            .snapshotOnPhoneOnly()
+            .previewDisplayName("Low bandwidth mode")
     }
 }
