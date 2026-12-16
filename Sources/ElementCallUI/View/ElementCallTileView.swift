@@ -494,7 +494,7 @@ struct ElementCallTileView: View, Equatable {
                 }
                 Spacer()
                 if tile.isLocal, tile.hasVideo, canSwitchCamera {
-                    switchCameraButton
+                    ElementCallSwitchCameraButton(isFrontCamera: isFrontCamera) { onAction(.switchCamera) }
                 }
             }
         }
@@ -511,20 +511,6 @@ struct ElementCallTileView: View, Equatable {
     
     private var mediaIndicator: some View {
         ElementCallMediaIndicator(state: tile.mediaState)
-    }
-    
-    private var switchCameraButton: some View {
-        Button { onAction(.switchCamera) } label: {
-            style.icons.icon(.switchCamera, size: .small, relativeTo: .bodySM)
-                .foregroundStyle(style.theme.iconPrimary)
-                .padding(6)
-                // Interactive, and it has to be: see `ElementCallGlass`.
-                .elementCallGlass(in: Circle(), fallback: style.theme.bgSubtleSecondary, isInteractive: true)
-        }
-        .accessibilityLabel(L10n.a11ySwitchCamera)
-        // Which camera is in use, so a VoiceOver user hears what the button changed, and a UI test
-        // can tell a tap that reached it from one that did not (019 R22).
-        .accessibilityValue(isFrontCamera ? L10n.a11yFrontCamera : L10n.a11yBackCamera)
     }
     
     /// Where the picture sits between filled (0) and fitted (1).
@@ -625,6 +611,29 @@ struct ElementCallMediaIndicator: View {
     private func keyOff(_ tint: Color) -> some View {
         style.icons.icon(.keyOff, size: .xSmall, relativeTo: .bodySM)
             .foregroundStyle(tint)
+    }
+}
+
+/// The flip button on our own picture. Shared by the tile and the full-screen chrome, so the two
+/// say the same to a screen reader: the chrome's own copy had no value.
+struct ElementCallSwitchCameraButton: View {
+    let isFrontCamera: Bool
+    let action: () -> Void
+    
+    @Environment(\.elementCallStyle) private var style
+    
+    var body: some View {
+        Button(action: action) {
+            style.icons.icon(.switchCamera, size: .small, relativeTo: .bodySM)
+                .foregroundStyle(style.theme.iconPrimary)
+                .padding(6)
+                // Interactive, and it has to be: see `ElementCallGlass`.
+                .elementCallGlass(in: Circle(), fallback: style.theme.bgSubtleSecondary, isInteractive: true)
+        }
+        .accessibilityLabel(L10n.a11ySwitchCamera)
+        // Which camera is in use, so a VoiceOver user hears what the button changed, and a UI test
+        // can tell a tap that reached it from one that did not (019 R22).
+        .accessibilityValue(isFrontCamera ? L10n.a11yFrontCamera : L10n.a11yBackCamera)
     }
 }
 

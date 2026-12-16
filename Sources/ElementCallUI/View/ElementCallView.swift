@@ -178,6 +178,9 @@ struct ElementCallView: View {
                 }
             }
         }
+        // The bars and the tiles are fixed sizes that hold their text and icons up to here; past it
+        // an icon outgrows its button. Above the sheets, which scroll and so take every size.
+        .textSize(cappedAt: Self.largestTextSize)
         .environment(\.colorScheme, .dark)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -546,7 +549,7 @@ struct ElementCallView: View {
                     style.icons.icon(.collapse)
                 }
                 .buttonStyle(ElementCallRoundButtonStyle())
-                .accessibilityLabel(L10n.actionBack)
+                .accessibilityLabel(L10n.a11yMinimizeCall)
                 // The same omission as the one fixed for `.more` below, and for the same reason: the
                 // top bar does not go through `ElementCallControlsView.controlButton`, which is the
                 // only caller of `control(for:)`, so a constant that exists and is pinned by name in
@@ -692,6 +695,8 @@ struct ElementCallView: View {
     static let minimizedDetailWindowLength = 8
     /// Between the top bar and the banner, and between them and the stage's content.
     static let topChromeSpacing: CGFloat = 12
+    /// The largest text size the call screen follows.
+    static let largestTextSize: DynamicTypeSize = .accessibility1
     
     @ViewBuilder
     private func content(isLandscape: Bool, stageWidth: CGFloat) -> some View {
@@ -824,6 +829,11 @@ struct ElementCallView_Previews: PreviewProvider, TestablePreview {
             .previewDisplayName("Failed")
         screen(ElementCallPreviewFixtures.connected(tiles: ElementCallPreviewFixtures.group))
             .previewDisplayName("Connected group")
+        // The largest text setting, drawn at the largest size the screen follows.
+        screen(ElementCallPreviewFixtures.connected(tiles: ElementCallPreviewFixtures.group))
+            .environment(\.dynamicTypeSize, .accessibility5)
+            .snapshotOnPhoneOnly()
+            .previewDisplayName("Connected group, largest text")
         // Alone in the call: the model's ranked list is empty and our own tile is all there is.
         // This used to render as a spinner you could not get out of.
         screen(ElementCallPreviewFixtures.connected(tiles: [ElementCallPreviewFixtures.alice]))
@@ -887,5 +897,19 @@ private extension View {
             .opacity(isVisible ? 1 : 0)
             .allowsHitTesting(isVisible)
             .accessibilityHidden(!isVisible)
+    }
+}
+
+extension View {
+    /// Draws text no larger than `limit`, and leaves a size under it exactly as it came.
+    ///
+    /// Not `dynamicTypeSize(_:)` with a range, which also changed text that was under the cap: the
+    /// snapshot harness's iPhones, which UIKit's traits put at Medium, drew at Large with it.
+    func textSize(cappedAt limit: DynamicTypeSize) -> some View {
+        transformEnvironment(\.self) { environment in
+            if environment.dynamicTypeSize > limit {
+                environment.dynamicTypeSize = limit
+            }
+        }
     }
 }
