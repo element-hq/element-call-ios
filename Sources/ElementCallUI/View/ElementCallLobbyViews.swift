@@ -176,6 +176,12 @@ struct ElementCallLobby_Previews: PreviewProvider, TestablePreview {
             .previewDisplayName("Nobody in the call")
         screen(Fixtures.lobby(memberCount: 3))
             .previewDisplayName("Call in progress")
+        // The summary and Join are fixed heights, so this pins that they hold the largest text
+        // the screen follows.
+        screen(Fixtures.lobby(memberCount: 3))
+            .environment(\.dynamicTypeSize, .accessibility5)
+            .snapshotOnPhoneOnly()
+            .previewDisplayName("Call in progress, largest text")
         screen(Fixtures.lobby(memberCount: 3, isCameraEnabled: false))
             .previewDisplayName("Camera off")
         screen(Fixtures.lobby(memberCount: 0, isCallEndedNoticeShown: true))
