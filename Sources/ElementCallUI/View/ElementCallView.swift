@@ -546,7 +546,7 @@ struct ElementCallView: View {
                     style.icons.icon(.collapse)
                 }
                 .buttonStyle(ElementCallRoundButtonStyle())
-                .accessibilityLabel(L10n.actionBack)
+                .accessibilityLabel(L10n.a11yMinimizeCall)
                 // The same omission as the one fixed for `.more` below, and for the same reason: the
                 // top bar does not go through `ElementCallControlsView.controlButton`, which is the
                 // only caller of `control(for:)`, so a constant that exists and is pinned by name in

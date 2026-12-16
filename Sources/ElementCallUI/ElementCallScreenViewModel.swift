@@ -472,6 +472,10 @@ public final class ElementCallScreenViewModel {
         // a call, and without them a mute tapped while joining draws itself back unmuted.
         state.isMicrophoneMuted = controller.isMicrophoneMuted
         state.isCameraEnabled = controller.isCameraEnabled
+        // Above the guard too: the lobby's preview has the flip button before there is a call.
+        if let localCamera = controller.localCamera {
+            state.isFrontCamera = localCamera.isFrontFacing
+        }
         // The membership comes before media, so the hand is offered from the join on.
         state.isHandRaiseAvailable = controller.rtcCall != nil
         state.isHandRaised = controller.isHandRaised
