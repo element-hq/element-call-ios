@@ -66,7 +66,7 @@ final class LowBandwidthModeUITests: XCTestCase {
         
         camera.tap()
         XCTAssertTrue(explanation.waitForExistence(timeout: 2), "the tap explains (R6)")
-        XCTAssertEqual(camera.label, "Turn camera on", "and turns nothing on")
+        XCTAssertEqual(camera.label, "Turn the camera on", "and turns nothing on")
         
         camera.tap()
         XCTAssertTrue(waitUntilGone(explanation), "a second tap puts it away")
