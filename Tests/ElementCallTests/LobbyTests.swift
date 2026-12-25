@@ -403,6 +403,32 @@ struct LobbyTests {
         try await waitUntil { fixture.rooms.count == 1 && fixture.rooms[0].isShutDown }
     }
     
+    /// An open whose room never seeds ends only when cancelled, and until then the core holds the
+    /// room and refuses every later open of it.
+    @Test("Closing the lobby gives up an open still in flight (C29)")
+    func closingGivesUpTheOpen() async throws {
+        let fixture = LobbyFixture()
+        fixture.holdOpenUntilCancelled()
+        fixture.startLobby()
+        try await Task.sleep(for: .milliseconds(10))
+        
+        fixture.controller.hangUp()
+        try await waitUntil { fixture.cancelledOpens == 1 }
+    }
+    
+    @Test("A format change gives up an open still in flight rather than waiting for it (C23)")
+    func aFormatChangeGivesUpTheOpen() async throws {
+        let fixture = LobbyFixture()
+        fixture.holdOpenUntilCancelled()
+        fixture.startLobby()
+        try await Task.sleep(for: .milliseconds(10))
+        
+        fixture.controller.setMembershipFormat(.msc)
+        try await fixture.waitUntilLoaded()
+        #expect(fixture.cancelledOpens == 1)
+        #expect(fixture.openedFormats == [.msc])
+    }
+    
     @Test("A second start while the lobby is open is refused (Q9)")
     func aSecondStartIsRefused() {
         let fixture = LobbyFixture()
@@ -571,6 +597,9 @@ final class LobbyFixture {
     var nextMemberCount: Int?
     private var openGate: Gate?
     private var intentGate: Gate?
+    private var holdsNextOpenUntilCancelled = false
+    /// Opens given up by their caller, as a room that never seeds is.
+    private(set) var cancelledOpens = 0
     
     init(microphone: ElementCallMediaPermission = .granted,
          camera: ElementCallMediaPermission = .granted,
@@ -606,6 +635,17 @@ final class LobbyFixture {
         if let openGate {
             await openGate.wait()
         }
+        if holdsNextOpenUntilCancelled {
+            holdsNextOpenUntilCancelled = false
+            let cancelled = Gate()
+            await withTaskCancellationHandler {
+                await cancelled.wait()
+            } onCancel: {
+                Task { @MainActor in cancelled.release() }
+            }
+            cancelledOpens += 1
+            throw MatrixRTCError.roomNotReady(roomID: "!room:example.org")
+        }
         if let openFailure {
             throw openFailure
         }
@@ -628,6 +668,12 @@ final class LobbyFixture {
         let gate = Gate()
         openGate = gate
         return gate
+    }
+    
+    /// The next open never completes on its own, as one whose room never seeds: it ends only when
+    /// its caller cancels it, which is what makes `MatrixRTCClient` shut the room down.
+    func holdOpenUntilCancelled() {
+        holdsNextOpenUntilCancelled = true
     }
     
     /// The next room's intent waits until released.
