@@ -70,14 +70,7 @@ struct ElementCallFullscreenChrome: View {
             // The flip button lives on the picture it acts on, so full screen takes it with it:
             // otherwise flipping the camera would mean leaving the view of yourself first.
             if tile.isLocal, tile.hasVideo {
-                Button { onAction(.switchCamera) } label: {
-                    style.icons.icon(.switchCamera, size: .small, relativeTo: .bodySM)
-                        .foregroundStyle(style.theme.iconPrimary)
-                        .padding(6)
-                        // Interactive, and it has to be: see `ElementCallGlass`.
-                        .elementCallGlass(in: Circle(), fallback: style.theme.bgSubtleSecondary, isInteractive: true)
-                }
-                .accessibilityLabel(L10n.a11ySwitchCamera)
+                ElementCallSwitchCameraButton(isFrontCamera: context.viewState.isFrontCamera) { onAction(.switchCamera) }
             }
         }
     }
