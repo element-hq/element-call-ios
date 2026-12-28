@@ -660,10 +660,12 @@ public final class MatrixRTCMediaSession {
         // alive) must not re-subscribe the stream behind the stage's back. The size is kept, so
         // the stream comes back at the right size when the stage says so.
         guard let tile = key.tileID, !releasedVideoStreams.contains(tile), !pausedVideoStreams.contains(tile) else {
-            if size != nil, let tile = key.tileID, pausedVideoStreams.contains(tile) {
+            // A surface going away is forgotten either way: its size would outlive it, and the
+            // stream would come back at it, or with nothing drawing it at all.
+            if let tile = key.tileID, size == nil || pausedVideoStreams.contains(tile) {
                 var sizes = drawnSizes[key] ?? [:]
                 sizes[slot.id] = size
-                drawnSizes[key] = sizes
+                drawnSizes[key] = sizes.isEmpty ? nil : sizes
             }
             return
         }
