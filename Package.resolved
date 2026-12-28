@@ -1,5 +1,5 @@
 {
-  "originHash" : "dc451e87a7645a8168060b2f7f2204a9100f2845314c016f7eafb25b778f5d82",
+  "originHash" : "a871132fa5f1ecc457885d5751825d60352dfd2d816af7d5a20cca3163be531c",
   "pins" : [
     {
       "identity" : "compound-design-tokens",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "b23bb4493c439d3e05152bc167014235ba3d47fc",
         "version" : "2.1.2"
+      }
+    },
+    {
+      "identity" : "swift-property-based",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/x-sheep/swift-property-based",
+      "state" : {
+        "revision" : "fbc0b8b83afc91e159ed62ba2024da8029ab7c97",
+        "version" : "2.1.0"
       }
     },
     {

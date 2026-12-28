@@ -51,6 +51,8 @@ public final nonisolated class MatrixRTCScriptedSession: MediaSessionProtocol, S
         var hasEnded = false
         /// Tiles the next rosters carry detail for; nil for everything.
         var detailOnly: Set<MatrixRTCTileID>?
+        /// Every tile's record in rank order, which a declared window is cut from.
+        var records: [FfiCallTile] = []
         var detailWindows: [DetailWindowRecord] = []
         var constraints: [ConstraintsRecord] = []
         var receivesVideo = true
@@ -78,10 +80,14 @@ public final nonisolated class MatrixRTCScriptedSession: MediaSessionProtocol, S
     public let localMemberID: String
     private let state: Mutex<State>
     private let clock: MatrixRTCManualClock
+    /// Rosters carry detail for the declared window only, and declaring one publishes, as the core
+    /// does. Off, a roster carries everything, which is what the scenario corpus states.
+    private let appliesDetailWindow: Bool
     
-    public init(localMemberID: String, clock: MatrixRTCManualClock) {
+    public init(localMemberID: String, clock: MatrixRTCManualClock, appliesDetailWindow: Bool = false) {
         self.localMemberID = localMemberID
         self.clock = clock
+        self.appliesDetailWindow = appliesDetailWindow
         state = Mutex(State(localState: Self.localState(memberID: localMemberID, hasVideo: false, isMicrophoneMuted: false)))
     }
     
@@ -101,6 +107,10 @@ public final nonisolated class MatrixRTCScriptedSession: MediaSessionProtocol, S
                                          detail: tokens.filter { only?.contains($0.tileID) ?? true }.map {
                                              Self.detail($0, handPosition: positions[$0.tileID]).following(state.interruptions)
                                          })
+            if appliesDetailWindow {
+                state.records = state.roster.detail
+                state.roster.detail = Self.windowed(state.records, by: state.detailWindows.last)
+            }
             let renumbersOurs = state.me.hasHandRaised && state.remoteHands != hands.count
             state.remoteHands = hands.count
             let pendingLocalState = renumbersOurs ? state.publishLocalState(memberID: localMemberID) : nil
@@ -311,7 +321,30 @@ public final nonisolated class MatrixRTCScriptedSession: MediaSessionProtocol, S
     
     public func setDetailWindow(offset: UInt32, len: UInt32, also: [FfiTileId]) {
         let record = DetailWindowRecord(time: clock.elapsed, offset: Int(offset), length: Int(len), also: also.map(MatrixRTCTileID.init))
-        state.withLock { $0.detailWindows.append(record) }
+        let pending = state.withLock { state -> (CheckedContinuation<FfiTileRoster?, Never>, FfiTileRoster)? in
+            state.detailWindows.append(record)
+            guard appliesDetailWindow else { return nil }
+            let detail = Self.windowed(state.records, by: record)
+            // The core publishes a roster only when it differs from the last.
+            guard detail != state.roster.detail else { return nil }
+            state.roster.detail = detail
+            guard let pending = state.pendingRoster else {
+                state.hasUnreadRoster = true
+                return nil
+            }
+            state.pendingRoster = nil
+            return (pending, state.roster)
+        }
+        pending?.0.resume(returning: pending?.1)
+    }
+    
+    /// The core's rule: a tile by its rank in the range, or by its identity. No window is everything.
+    private static func windowed(_ records: [FfiCallTile], by window: DetailWindowRecord?) -> [FfiCallTile] {
+        guard let window else { return records }
+        return records.enumerated().filter { rank, tile in
+            (window.offset..<(window.offset + window.length)).contains(rank)
+                || window.also.contains { $0.memberID == tile.memberId && $0.kind.ffi == tile.kind }
+        }.map(\.element)
     }
     
     public func setConstraints(memberId: String, kind: FfiStreamKind, constraints: FfiMediaConstraints) {
@@ -439,10 +472,10 @@ public final class MatrixRTCScenarioPlayer {
     
     /// `audioOf` lends the call a scripted call's audio, whose engine the harness starts, so what
     /// this call plays is heard: the reaction sounds. Without it the call's audio never starts.
-    public init(scenario: MatrixRTCScenario, localMemberID: String = "@me:example.com:ME", audioOf rtcCall: MatrixRTCCall? = nil) {
+    public init(scenario: MatrixRTCScenario, localMemberID: String = "@me:example.com:ME", audioOf rtcCall: MatrixRTCCall? = nil, appliesDetailWindow: Bool = false) {
         self.scenario = scenario
         clock = MatrixRTCManualClock()
-        session = MatrixRTCScriptedSession(localMemberID: localMemberID, clock: clock)
+        session = MatrixRTCScriptedSession(localMemberID: localMemberID, clock: clock, appliesDetailWindow: appliesDetailWindow)
         call = MatrixRTCMediaSession(localMemberID: localMemberID,
                                      mediaSession: session,
                                      audio: rtcCall?.audio ?? CallAudio(),
