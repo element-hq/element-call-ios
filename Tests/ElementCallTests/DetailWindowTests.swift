@@ -124,6 +124,28 @@ struct DetailWindowTests {
         await player.call.disconnect()
     }
     
+    /// A paused tile's view can go, its camera turned off or its record out of the window. Its size
+    /// went on counting, and the stream was asked for again with nothing drawing it.
+    @Test
+    func aSurfaceGoneWhilePausedLeavesNoSizeBehind() async throws {
+        let player = try await player("0s B")
+        let slot = VideoFrameSlot()
+        player.call.attachVideo(slot, memberID: a("B").memberID)
+        player.call.reportDrawnSize(CGSize(width: 640, height: 480), slot: slot, memberID: a("B").memberID)
+        player.call.setVideoVisibility(paused: [a("B")], released: [])
+        player.call.detachVideo(slot, memberID: a("B").memberID)
+        player.call.setVideoVisibility(paused: [], released: [])
+        await player.settle()
+        #expect(player.session.lastConstraints(for: stream("B"))?.isVisible == false, "nothing draws it")
+        
+        let next = VideoFrameSlot()
+        player.call.attachVideo(next, memberID: a("B").memberID)
+        player.call.reportDrawnSize(CGSize(width: 320, height: 240), slot: next, memberID: a("B").memberID)
+        await player.settle()
+        #expect(player.session.lastConstraints(for: stream("B")) == .init(isEnabled: true, isVisible: true, pixelSize: CGSize(width: 320, height: 240)))
+        await player.call.disconnect()
+    }
+    
     /// Picture in Picture moving to a speaker who was a scroll away when the stage went off
     /// screen. The stage's last word on that stream was "paused" and it says nothing more, so a
     /// window that deferred to it showed black.

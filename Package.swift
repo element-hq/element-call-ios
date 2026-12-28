@@ -32,7 +32,8 @@ let package = Package(
         // package have no solution, and the failure lands before anything compiles. The upper bound
         // is absurd on purpose; CI builds whatever Package.resolved holds.
         .package(url: "https://github.com/element-hq/compound-design-tokens", "11.0.0" ..< "100.0.0"),
-        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.4")
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.4"),
+        .package(url: "https://github.com/x-sheep/swift-property-based", exact: "2.1.0")
     ],
     targets: [
         .target(name: "ElementCallKit",
@@ -67,7 +68,8 @@ let package = Package(
         .testTarget(name: "ElementCallTests",
                     dependencies: ["ElementCall",
                                    "ElementCallUI",
-                                   .product(name: "SnapshotTesting", package: "swift-snapshot-testing")],
+                                   .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+                                   .product(name: "PropertyBased", package: "swift-property-based")],
                     exclude: ["__Snapshots__"],
                     // The layout scenarios, vendored from feature-hq (plans/003.call_layout/scenarios).
                     // Copied rather than processed so a file keeps its name and a dump can quote it.
