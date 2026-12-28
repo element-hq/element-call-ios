@@ -105,9 +105,11 @@ final class ElementCallLobby {
     
     /// The room, once open and wanted.
     @ObservationIgnored private var room: (any MatrixRTCRoomProtocol)?
-    /// The open in flight and not yet taken by a load, run to completion whatever happens to the
-    /// lobby meanwhile (C29): a reopen waits for it and the end shuts what it opens, so the core
-    /// never holds a room nobody owns, which would refuse the next lobby (C23, `RoomAlreadyOpen`).
+    /// The open in flight and not yet taken by a load. Cancelled when nobody wants it any more, a
+    /// reopen or the end, and what it still opens is shut (C29), so the core never holds a room
+    /// nobody owns, which would refuse the next lobby (C23, `RoomAlreadyOpen`). Cancelled rather
+    /// than awaited: an open whose room never seeds ends only when cancelled, and a reopen waiting
+    /// for it waited for good.
     @ObservationIgnored private var opening: Task<Result<any MatrixRTCRoomProtocol, any Error>, Never>?
     /// Bumped by every reload and by the end, so a read that answers for an earlier one is dropped.
     @ObservationIgnored private var generation = 0
@@ -204,6 +206,8 @@ final class ElementCallLobby {
         let previousRoom = room
         room = nil
         let previousOpening = opening
+        // Unseeded, it shuts its room down as it ends; seeded meanwhile, it is shut below.
+        previousOpening?.cancel()
         let format = format
         let openRoom = openRoom
         let opening = Task { () -> Result<any MatrixRTCRoomProtocol, any Error> in
@@ -338,10 +342,11 @@ final class ElementCallLobby {
         countTask = nil
         cancellables.removeAll()
         phoneCalls.stop()
-        // An open still in flight, not yet taken by a load, is shut as soon as it completes:
-        // nobody will want it (C29).
+        // An open still in flight, not yet taken by a load, is given up: unseeded, it shuts its
+        // room down as it ends; seeded meanwhile, it is shut here (C29).
         if let opening {
             self.opening = nil
+            opening.cancel()
             Task {
                 if let late = try? await opening.value.get() {
                     await late.shutdown()
