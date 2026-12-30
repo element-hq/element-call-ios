@@ -354,6 +354,9 @@ struct ElementCallRoundButtonStyle: ButtonStyle {
         
         var body: some View {
             configuration.label
+                // The circle is a fixed 44 pt, which holds its icon up to here. Said here as well as
+                // on the call screen, because a sheet's close button follows every size.
+                .textSize(cappedAt: ElementCallView.largestTextSize)
                 .foregroundStyle(style.theme.iconPrimary)
                 .frame(width: 44, height: 44)
                 .opacity(configuration.isPressed ? 0.6 : 1)

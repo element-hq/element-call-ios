@@ -66,6 +66,23 @@ struct PreJoinControlsTests {
         #expect(isMuted)
     }
     
+    /// The flip button says which camera is on from the view state, which read it off the call
+    /// alone: in the lobby, which has the camera and no call yet, it said the front one whichever
+    /// was on. A lobby rather than `fake(...)`, which has no camera to flip.
+    @Test
+    func aCameraFlipBeforeTheCallExistsReachesTheScreen() async throws {
+        let fixture = LobbyFixture()
+        fixture.startLobby()
+        let viewModel = ElementCallScreenViewModel(controller: fixture.controller)
+        #expect(viewModel.context.viewState.isFrontCamera)
+        let flipped = deferFulfillment(values { viewModel.context.viewState.isFrontCamera }) { !$0 }
+        
+        viewModel.context.send(viewAction: .switchCamera)
+        
+        let isFrontCamera = try await flipped.fulfill()
+        #expect(!isFrontCamera)
+    }
+    
     /// Enabling, through the faked permissions `fake(...)` grants: no prompt, and the intent holds.
     @Test
     func turningTheCameraOnBeforeTheCallExistsIsRemembered() async throws {
